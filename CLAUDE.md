@@ -1,22 +1,53 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+이 파일은 이 저장소에서 작업하는 Claude Code(claude.ai/code)를 위한 안내다.
 
-## Project status
+## 프로젝트 현황
 
-The repository is at its initial scaffold stage: it contains only `README.md`, `LICENSE` (MIT), and the standard GitHub Python `.gitignore`. There is no source code, dependency manifest, build system, linter config, or test suite yet, so there are no build/lint/test commands to run. When these are added, update this file with the actual commands (including how to run a single test).
+기획 단계다. 소스 코드, 의존성 목록, 빌드 시스템, 린터 설정, 테스트는 아직 없어서 실행할 빌드·린트·테스트 명령이 없다. 이것들이 추가되면 실제 명령(테스트 하나만 실행하는 방법 포함)을 이 파일에 적는다.
 
-## Purpose (from README)
+- Python 3.11.16 (`.python-version`), 프로젝트 가상환경 `.venv` (아직 설치된 패키지 없음, 패키지 관리자 미정)
+- 기획 문서 (`docs/planning/`)
+  - `1_state_definition.md` 생명주기 상태 정의서: 사업체·지역(공급·수요)의 상태와 상태 변경
+  - `2_metric_definition.md` 생명주기 지표 정의서: 지표 산식과 필요 데이터
+  - `3_data_source.md` 데이터 원천 정의서: 원천, 장별 가능 범위, 원천별 확인 사항
+  - `4_PRD.md` PRD: 단계별 범위, 대상 업종 20개, 1단계 기능 요구사항, 결정 필요 항목
+  - TRD는 작성 예정
 
-A data pipeline that tracks business changes for small merchants and everyday-life businesses (소상공인·생활밀접업종) across Seoul by region, and the growth and decline of commercial districts (상권).
+## 목적 (README 기준)
 
-The goal is to continuously collect and integrate Seoul's public commercial-district data (서울시 상권 관련 공공데이터), producing a data flow that makes it possible to trace how both commercial districts and individual businesses change over time.
+서울의 소상공인·생활밀접업종을 대상으로 지역별 사업체 변화와 상권의 성장·쇠퇴를 추적하는 데이터 파이프라인이다.
 
-Implications for design work:
-- Ingestion is recurring, not one-off. Prefer idempotent, incremental loads that keep history (snapshots or change records) over overwriting the latest state, since tracking change over time is the core requirement.
-- Data is integrated from multiple public sources at two levels: the district/region level and the individual-business level. Joining those levels is a central concern.
+서울시 상권 관련 공공데이터를 지속적으로 수집·통합해, 상권과 개별 사업체가 시간에 따라 어떻게 변하는지 추적할 수 있는 데이터 흐름을 만드는 것이 목표다.
 
-## Conventions
+설계 시 유의할 점:
+- 수집은 한 번이 아니라 반복된다. 최신 상태로 덮어쓰지 말고 이력(스냅샷 또는 변경 기록)을 남기는 멱등·증분 적재를 우선한다. 시간에 따른 변화 추적이 핵심 요구사항이기 때문이다.
+- 여러 공공 원천의 데이터를 지역 단위와 개별 사업체 단위, 두 수준에서 통합한다. 두 수준을 잇는 것이 핵심 과제다.
+- 지역 단위는 행정동이다. 사업체는 좌표로 공간 결합해 행정동에 배정하고, 좌표가 없는 사업체는 주소를 지오코딩해 좌표를 채운다 (`3_data_source.md` 참조).
 
-- The project language is Python (implied by the `.gitignore` template; no package manager chosen yet).
-- Project documentation (README) is written in Korean. Keep user-facing docs in Korean unless asked otherwise.
+## 규칙
+
+- 프로젝트 언어는 Python이다.
+- 사용자에게 보이는 문서(README, 기획 문서)는 따로 요청이 없으면 한국어로 쓴다.
+
+## 기획 문서 검토 (docs/planning)
+
+기획 문서는 다음 단계(PRD·TRD 작성, 또는 현재 단계 구현)를 시작할 수 있으면 완료다. 이 기준으로만 검토한다.
+
+보고할 것은 다음 세 종류뿐이다.
+1. 차단 요소: 현재 단계에 필요한데 빠졌거나 정의되지 않은 것 (예: FR이 의존하는 규칙)
+2. 모순: 기록된 결정(`docs/planning/4_PRD.md` 7장 "결정 필요 항목"에서 체크된 항목, 또는 사용자가 밝힌 결정)과 어긋나거나, 문서끼리 어긋나는 것 (제목, 링크, 용어, 숫자)
+3. 사실 불일치: 실제 원천 데이터나 원천 문서와 다른 것
+
+보고하지 않을 것:
+- 표현, 문체, 서식 취향이나 있으면 좋은 추가 사항
+- PRD 7장에 이미 올라 있는 미체크 항목: 의도적으로 미룬 것이므로 다시 꺼내지 않는다
+- 이후 단계에 대한 우려 (현재 단계를 막는 경우는 제외)
+
+결정 장부: PRD 7장이 미결정 항목의 유일한 목록이다. 차단 요소가 아닌 설계 질문이 생기면 논의하지 말고 7장에 한 줄 추가를 제안한다. 체크된 항목은 확정된 것이므로 다시 논의하지 않는다.
+
+멈춤:
+- 세 종류에 해당하는 것이 없으면 "완료 기준 충족"이라고 말하고 멈춘다. 선택적 제안으로 답을 채우지 않는다.
+- 다시 검토할 때는 문서 전체가 아니라 지난 검토 이후 바뀐 부분만 본다 (마지막 커밋 또는 이전 검토 시점 대비 `git diff`).
+
+수정: 사용자가 승인한 것만 고친다. 고치는 데 선택이 필요하면 추천안과 함께 한 번만 묻는다.
