@@ -1,22 +1,27 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## 프로젝트
+서울 소상공인·생활밀접업종의 인허가 공공데이터를 반복 수집해, 개별 사업체와 지역(행정동)의 생명주기 변화를 추적하는 데이터 파이프라인이다. 
 
-## Project status
+## 환경
+- Python 3.11.16, 가상환경 `.venv`, 패키지 관리자 uv
+- 의존성 추가: `uv add <패키지>` (개발용 `--dev`), 노트북: `uv run jupyter notebook`
+- API 키는 `.env`에 둔다. 형식은 `.env.example` 참고
 
-The repository is at its initial scaffold stage: it contains only `README.md`, `LICENSE` (MIT), and the standard GitHub Python `.gitignore`. There is no source code, dependency manifest, build system, linter config, or test suite yet, so there are no build/lint/test commands to run. When these are added, update this file with the actual commands (including how to run a single test).
+## 기획 문서 (`docs/planning/`)
+- `1_state_definition.md` 상태 정의서: 사업체·지역의 상태와 상태 변경
+- `2_metric_definition.md` 지표 정의서: 지표 산식과 필요 데이터
+- `3_data_source.md` 데이터 원천 정의서: 원천, 장별 가능 범위, 확인 사항
+- `4_PRD.md` PRD: 단계별 범위, 대상 업종, 기능 요구사항, 결정 필요 항목(7장)
+- `5_TRD.md` TRD: 1단계 아키텍처, 수집, 품질 체크, 비용
 
-## Purpose (from README)
+## 규칙
+- 사용자가 직접 설계하며 배우려는 부분(예: 데이터 모델링, 스키마, 아키텍처의 핵심 결정)은 요청받지 않으면 답을 먼저 쓰거나 추천하지 않는다.
+- 사용자가 승인한 것만 수정한다. 선택이 필요하면 추천안과 함께 한 번만 묻는다.
+- 문서는 따로 요청이 없으면 한국어로 쓴다.
+- 커밋 메시지는 `docs:`, `build:`, `chore:` 같은 접두어 뒤에 한국어로 쓴다.
 
-A data pipeline that tracks business changes for small merchants and everyday-life businesses (소상공인·생활밀접업종) across Seoul by region, and the growth and decline of commercial districts (상권).
-
-The goal is to continuously collect and integrate Seoul's public commercial-district data (서울시 상권 관련 공공데이터), producing a data flow that makes it possible to trace how both commercial districts and individual businesses change over time.
-
-Implications for design work:
-- Ingestion is recurring, not one-off. Prefer idempotent, incremental loads that keep history (snapshots or change records) over overwriting the latest state, since tracking change over time is the core requirement.
-- Data is integrated from multiple public sources at two levels: the district/region level and the individual-business level. Joining those levels is a central concern.
-
-## Conventions
-
-- The project language is Python (implied by the `.gitignore` template; no package manager chosen yet).
-- Project documentation (README) is written in Korean. Keep user-facing docs in Korean unless asked otherwise.
+## 기획 문서 검토
+- 다음 단계를 시작할 수 있는지만 본다. 보고 대상은 차단 요소, 모순(문서끼리 또는 확정된 결정과), 원천과의 사실 불일치뿐이다.
+- PRD 7장이 미결정 항목의 유일한 목록이다. 미체크 항목은 다시 꺼내지 않고, 새 설계 질문은 7장에 한 줄 추가를 제안한다.
+- 해당하는 것이 없으면 "완료 기준 충족"이라고 말하고 멈춘다. 재검토는 지난 검토 이후 `git diff`만 본다.

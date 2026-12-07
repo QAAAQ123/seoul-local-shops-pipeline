@@ -1,0 +1,12 @@
+[project]
+name = "seoul-local-shops-pipeline"
+version = "0.1.0"
+requires-python = ">=3.11.16"
+dependencies = [
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = [
+    "notebook>=7.6.6",
+]
