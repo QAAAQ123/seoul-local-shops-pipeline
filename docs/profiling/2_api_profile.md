@@ -2,13 +2,64 @@
 
 - 원천: 공공데이터포털 인허가 API(행정안전부_{분야}_{업종} 조회서비스) 데이터 조회(`/info`), 이력 조회(`/history`) (2026-12-09 조회)
 - `/history` 조회 조건: 데이터기준일자 `20261201`, 개방자치단체코드 `3220000`(서울 강남구)
+- 개방자치단체코드: 시·도 전체 코드가 있다 (서울 전체 `6110000_ALL`). 자치구별로 나눠 조회할 필요 없음
+- 변동분 조회 조건: `cond[DAT_UPDT_PNT::GTE]`(데이터갱신시점 이상), `cond[DAT_UPDT_PNT::LT]`(데이터갱신시점 미만), 값 형식 `YYYYMMDDHHMMSS` ([API 명세](https://www.data.go.kr/data/15154916/openapi.do))
+  - 데이터갱신시점 조건은 `DAT_UPDT_PNT`가 범위 안인 행만 거른다 (SQL의 `WHERE DAT_UPDT_PNT >= 시작 AND DAT_UPDT_PNT < 끝`과 같은 역할)
+  - 목적: 매일 전체를 받아 비교하지 않고 바뀐 행만 받아 쌓기 위함 (TRD 5.1 변동분 수집)
 - 노트북
   - `/info`: [notebooks/2_api_info_profiling.ipynb](../../notebooks/2_api_info_profiling.ipynb)
   - `/history`: [notebooks/3_api_history_profiling.ipynb](../../notebooks/3_api_history_profiling.ipynb)
   - `/info`·`/history` 스키마 비교: [notebooks/4_api_schema_similarity.ipynb](../../notebooks/4_api_schema_similarity.ipynb)
-- `/info`와 `/history`의 스키마는 모든 업종에서 순서만 다르고 같다(유사도 100%). 아래 스키마는 둘에 공통이다.
+  - `/info` 서울 일별 변경 건수: [notebooks/5_api_info_daily_changes.ipynb](../../notebooks/5_api_info_daily_changes.ipynb)
+- `/info`와 `/history`의 스키마는 모든 업종에서 순서만 다르고 같다(유사도 100%). 4·5장 스키마는 둘에 공통이다.
 
-## 1. 업종-URL 매핑
+## 1. `/info`(데이터 조회) 변동분 조회
+- `DAT_UPDT_PNT` 조건이 없으면 모든 사업체의 최신 상태를 준다 (예: 서울 일반음식점 50만+ 행, 오래전에 폐업해 바뀌지 않은 행 포함)
+- `DAT_UPDT_PNT` 조건을 걸면 그 기간에 마지막으로 바뀐 사업체의 현재 상태를 준다 (바뀐 사건 목록이 아님)
+- 하루라도 건너뛰면 그날 바뀌고 이후 바뀌지 않은 사업체가 빠진다
+- 조회 전에 다시 바뀐 사업체는 중간 상태가 남지 않는다 (예: D 휴업 → D+1 영업 재개면, D+2에 D 범위를 조회해도 나오지 않음)
+- 서울 일별 변경 건수 (`6110000_ALL`, 2026-11-23 ~ 12-06, [노트북](../../notebooks/5_api_info_daily_changes.ipynb))
+  - 하루 최대: 일반음식점 254건, 휴게음식점 76건, 미용업 53건, 의원 40건, 나머지 업종 21건 이하
+  - 한 번에 최대 100건(명세)이므로 업종당 하루 1~3회 호출, 20개 업종 합계 약 22회
+  - 주말(11-29·30, 12-06)은 0~10건으로 적다
+  - 서울 전체 건수가 서울 CSV 행 수와 같다 (약국 22,515, 동물병원 2,249, 노래연습장업 12,816)
+
+## 2. `/history`(이력 조회) 변동분 조회
+- `cond[BASE_DATE::EQ]`(필수): 데이터기준일자 `YYYYMMDD` 미만의 값, 즉 그 일자 기준의 상태를 준다 (2026-01-01 이후만)
+- 기준일자 미만이므로 `BASE_DATE` `20261111`은 11월 10일까지 반영된 상태다
+- `cond[OPN_ATMY_GRP_CD::EQ]`(필수): 서울 전체 `6110000_ALL`
+- 기준일자 + 데이터갱신시점 범위로 과거 특정일에 바뀐 사업체를 그 시점 상태로 받는다 (예: `BASE_DATE` `20261111` + `OPN_ATMY_GRP_CD` `6110000_ALL` + 갱신시점 `20261110000000` 이상 `20261111000000` 미만)
+- 호출 수: 기준일자 하루에 업종당 1~3회 (1장의 서울 일별 변경 건수 기준). 백필(2026-01-01 ~ 약 340일)은 업종당 약 340~1,000회
+- 기준일자가 고정되므로 나중에 조회해도 결과가 같고, 중간 상태도 남는다
+
+## 3. 업종별 호출 한도
+- 한도는 서비스(업종 API)당 하루 500회이고, 그 업종의 `/info`와 `/history`가 함께 쓴다. 업종끼리는 공유하지 않는다
+
+| 업종                       | 제한                                                 |
+| -------------------------- | --------------------------------------------------- |
+| 약국                       | 500회          |
+| 의원                       | 500회             |
+| 안경업                     | 500회       |
+| 동물미용업                 | 500회        |
+| 동물병원                   | 500회    |
+| 노래연습장업               | 500회       |
+| 인터넷컴퓨터게임시설제공업 | 500회            |
+| 숙박업                     | 500회            |
+| 미용업                     | 500회       |
+| 이용업                     | 500회        |
+| 세탁업                     | 500회           |
+| 당구장업                   | 500회      |
+| 체력단련장업               | 500회    |
+| 체육도장업                 | 500회   |
+| 목욕장업                   | 500회        |
+| 제과점영업                 | 500회            |
+| 일반음식점                 | 500회  |
+| 휴게음식점                 | 500회          |
+| 단란주점영업               | 500회        |
+| 유흥주점영업               | 500회  |
+
+
+## 4. 업종-URL 매핑
 - URL 뒤에 `/info`(데이터 조회) 또는 `/history`(이력 조회)를 붙인다
 
 | 업종                       | URL                                                 |
@@ -34,11 +85,11 @@
 | 단란주점영업               | https://apis.data.go.kr/1741000/singing_bars        |
 | 유흥주점영업               | https://apis.data.go.kr/1741000/entertainment_bars  |
 
-## 2. 공통 스키마와 업종별 스키마
+## 5. 공통 스키마와 업종별 스키마
 
 ### 공통 (19개)
 ```text
-BPLC_NM(사업장명), CLSBIZ_YMD(폐업일자), CRD_INFO_X(좌표정보X), CRD_INFO_Y(좌표정보Y), DAT_UPDT_PNT(데이터갱신일자),
+BPLC_NM(사업장명), CLSBIZ_YMD(폐업일자), CRD_INFO_X(좌표정보X), CRD_INFO_Y(좌표정보Y), DAT_UPDT_PNT(데이터갱신시점),
 DAT_UPDT_SE(데이터갱신구분), DTL_SALS_STTS_CD(상세영업상태코드), DTL_SALS_STTS_NM(상세영업상태명), LAST_MDFCN_PNT(최종수정일자),
 LCPMT_YMD(인허가일자), LCTN_ZIP(소재지우편번호), LOTNO_ADDR(지번주소), MNG_NO(관리번호), OPN_ATMY_GRP_CD(개방자치단체코드),
 ROAD_NM_ADDR(도로명주소), ROAD_NM_ZIP(도로명우편번호), SALS_STTS_CD(영업상태코드), SALS_STTS_NM(영업상태명), TELNO(전화번호)
@@ -225,12 +276,12 @@ SNTTN_BZSTAT_NM(위생업태명), TRDTN_BSNSSP_DSGN_NO(전통업소지정번호)
 WTRSPPL_FCLT_SE_NM(급수시설구분명)
 ```
 
-## 3. 필요 스키마
+## 6. 필요 스키마
 
 ### 공통 (19개/제외 4개)
 - 제외: DAT_UPDT_SE(데이터갱신구분), LCTN_ZIP(소재지우편번호), ROAD_NM_ZIP(도로명우편번호), TELNO(전화번호)
 ```text
-BPLC_NM(사업장명), CLSBIZ_YMD(폐업일자), CRD_INFO_X(좌표정보X), CRD_INFO_Y(좌표정보Y), DAT_UPDT_PNT(데이터갱신일자),
+BPLC_NM(사업장명), CLSBIZ_YMD(폐업일자), CRD_INFO_X(좌표정보X), CRD_INFO_Y(좌표정보Y), DAT_UPDT_PNT(데이터갱신시점),
 DTL_SALS_STTS_CD(상세영업상태코드), DTL_SALS_STTS_NM(상세영업상태명), LAST_MDFCN_PNT(최종수정일자), LCPMT_YMD(인허가일자),
 LOTNO_ADDR(지번주소), MNG_NO(관리번호), OPN_ATMY_GRP_CD(개방자치단체코드), ROAD_NM_ADDR(도로명주소),
 SALS_STTS_CD(영업상태코드), SALS_STTS_NM(영업상태명)
@@ -285,6 +336,7 @@ LCPMT_RTRCN_YMD(인허가취소일자), TCBIZ_BGNG_YMD(휴업시작일자), TCBI
 #### 숙박업 (18개/제외 18개)
 - 제외: BLDG_GRND_FLR_CNT(건물지상층수), BLDG_PSN_SE_NM(건물소유구분명), BLDG_UDGD_FLR_CNT(건물지하층수), CNDNAL_PRMSN_BGNG_YMD(조건부허가시작일자), CNDNAL_PRMSN_DCLR_RSN(조건부허가신고사유), CNDNAL_PRMSN_END_YMD(조건부허가종료일자), FML_PRCTR_CNT(여성종사자수), KSRM_CNT(한실수), LCTN_AREA(소재지면적), MLT_UTZTN_BSNSSP_YN(다중이용업소여부), ML_PRCTR_CNT(남성종사자수), SNTTN_BZSTAT_NM(위생업태명), USE_BGNG_GRND_FLR(사용시작지상층), USE_BGNG_UDGD_FLR(사용시작지하층), USE_ED_GRND_FLR(사용끝지상층), USE_ED_UDGD_FLR(사용끝지하층), WSRM_CNT(양실수), BZSTAT_SE_NM(업태구분명)
 ```text
+없음
 ```
 
 #### 미용업 (18개/제외 17개)
