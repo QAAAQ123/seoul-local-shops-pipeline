@@ -1,0 +1,43 @@
+name: Claude PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            이 PR을 한국어로 리뷰한다. PR 브랜치는 현재 작업 디렉터리에 체크아웃돼 있다.
+
+            1. `gh pr view ${{ github.event.pull_request.number }} --json title,body,closingIssuesReferences`로 연결된 Issue를 확인한다.
+            2. 연결된 Issue가 있으면 `gh issue view <번호>`로 요구사항·체크리스트를 뽑고,
+               `gh pr diff`로 변경을 보고 항목별로 충족/부분/미충족을 표로 판정한다. 미충족·부분은 이유를 쓴다.
+            3. 연결된 Issue가 없으면 `gh pr diff`로 변경을 검토한다. 버그/에러를 먼저, 개선 제안을 다음에 쓴다.
+               근거가 있는 것만 쓰고 추측은 추측이라 밝힌다.
+            4. 저장소 CLAUDE.md 규칙(문서 한국어, 커밋 메시지 접두어 등) 위반도 확인한다.
+
+            출력:
+            - 특정 줄의 문제는 `mcp__github_inline_comment__create_inline_comment`(confirmed: true)로 인라인 코멘트를 단다.
+            - 전체 결과는 `gh pr comment`로 요약 코멘트 1개를 단다. 문제가 없으면 없다고 짧게 쓴다.
+            - GitHub 코멘트로만 결과를 남긴다.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Read,Grep,Glob"
