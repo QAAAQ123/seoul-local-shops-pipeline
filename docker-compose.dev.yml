@@ -1,0 +1,21 @@
+services:
+  minio:
+    image: "cgr.dev/chainguard/minio:latest"
+    command: server /data --console-address ":9001"
+    environment:
+      # 로컬 개발용
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"                # S3 API 포트 관례
+      - "9001:9001"                # 콘솔 포트 관례
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  minio-data:
