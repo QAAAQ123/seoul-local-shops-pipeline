@@ -9,4 +9,19 @@ dependencies = [
 [dependency-groups]
 dev = [
     "notebook>=7.6.6",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
 ]
+
+[tool.ruff]
+extend-exclude = ["*.ipynb", "*.md", "scripts/"]
+force-exclude = true  # pre-commit이 파일을 직접 넘겨도 제외 적용
+
+[tool.ruff.lint]
+# PEP8 (pycodestyle), 주석 규칙·줄 길이 제외
+select = ["E", "W"]
+ignore = ["E114", "E115", "E116", "E261", "E262", "E265", "E266", "E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]  # scripts/test_execute.py 제외

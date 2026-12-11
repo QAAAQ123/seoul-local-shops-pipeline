@@ -1,0 +1,74 @@
+# 아키텍처
+
+- 대상: [PRD](./PRD.md)의 1단계 (개별 사업체)
+- 결정과 근거: [ADR](./ADR.md)
+
+## 1. 구성도
+```mermaid
+flowchart LR
+    subgraph SRC["원천"]
+        CSV["서울 열린데이터광장<br/>인허가 CSV"]
+        API["공공데이터포털<br/>인허가 API"]
+    end
+
+    EB["EventBridge Scheduler<br/>EC2 시작"]
+    STOP["EventBridge Scheduler<br/>안전 종료"]
+    SSM["SSM Parameter Store"]
+
+    subgraph EC2["EC2 · 배치 실행 환경"]
+        BOOT["부팅 및 서비스 시작"]
+        AF["Airflow"]
+        PG["PostgreSQL<br/>Airflow 메타데이터"]
+        CH["DW<br/>(미정)"]
+        EBS["EBS<br/>영속 저장소"]
+        BUILD["정적 사이트 빌드"]
+    end
+
+    subgraph S3["S3"]
+        RAW["Raw<br/>(형식 미정)"]
+        DM["DM · Parquet"]
+    end
+
+    CW["CloudWatch<br/>로그 및 모니터링"]
+    VC["Vercel<br/>정적 조회 사이트"]
+    USER["사용자"]
+
+    EB --> BOOT
+    BOOT --> AF
+    STOP --> EC2
+
+    SSM -.-> AF
+    CSV --> AF
+    API --> AF
+
+    AF <--> PG
+    AF --> RAW
+    RAW --> CH
+    CH <--> EBS
+    CH --> DM
+    DM --> BUILD
+    BUILD --> VC
+
+    AF -.-> CW
+    CH -.-> CW
+    USER --> VC
+```
+- Airflow가 수집부터 배포까지 실행하고, 마지막 작업에서 EC2를 끈다.
+- Vercel은 빌드 결과물만 받으므로 AWS는 외부에 아무것도 열지 않는다.
+
+## 2. 디렉토리 구조
+```
+src/seoul_shops/      # 수집·적재 로직 (Python 패키지)
+dags/                 # Airflow DAG
+dbt/                  # dbt 프로젝트 (models, tests, macros)
+site/                 # 정적 조회 사이트 (AD-12 결정 후)
+infra/                # 인프라 코드 (AD-15 결정 후)
+tests/                # pytest (src·dags 대상)
+notebooks/            # 조사 근거
+docs/                 # 문서
+scripts/              # 실행 스크립트
+phases/               # harness step 기록
+```
+- DAG는 실행 순서만 정의하고 로직은 `src/seoul_shops`를 호출한다. Airflow 없이 테스트하기 위해서다.
+- `src/seoul_shops`는 `pyproject.toml`에 패키지로 등록한다.
+- `dags/`, `dbt/`, `site/`, `infra/`는 아직 만들지 않았다. `site/`, `infra/`는 해당 도구가 정해진 뒤 만든다.

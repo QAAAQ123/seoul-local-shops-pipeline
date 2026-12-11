@@ -1,21 +1,30 @@
-# CLAUDE.md
+# seoul-local-shops-pipeline
 
 ## 프로젝트
 서울 인허가 공공데이터로 사업체와 지역(행정동)의 생명주기를 추적하는 데이터 파이프라인.
-- 기획: `docs/planning/` (PRD 7장이 미결정 항목의 유일한 목록)
-- 조사: `docs/profiling/`, 근거 노트북 `notebooks/`
-- 스택 선정: `docs/stack-selection/` (PRD 7장 항목을 직접 비교해 결정)
+- 도메인 정의: `docs/domain/` (상태·지표·데이터 원천)
+- 요구사항: `docs/requirements/` 
+- 데이터 조사: `docs/profiling/`, 근거 노트북 `notebooks/`
+- 아키텍처: `docs/requirements/ARCHITECTURE.md`, 결정: `docs/requirements/ADR.md`
+- API 키: `.env` (형식: `.env.example`)
 
-## 환경
-- Python 3.11, uv (`uv add`, 개발용 `--dev`)
-- API 키는 `.env` (형식: `.env.example`)
+## 개발 프로세스
+- CRITICAL: 새 기능 구현 시 반드시 테스트를 먼저 작성하고, 테스트가 통과하는 구현을 작성할 것 (TDD)
+- CRITICAL: 동일한 기능을 구현한다면 가장 적고 단순한 코드로 작성할 것
+- 모든 함수에는 Google Docstring으로 함수 주석을 작성할 것
+- 검사: `uv run pytest`, `uv run ruff check`, `uv run ruff format`. 커밋 시 pre-commit이 ruff 린트·포맷을 실행한다.
+
+
+## 기술 스택
+- Python 3.11 (uv), Airflow, dbt, docker, AWS (S3·EC2), Vercel
 
 ## 규칙
 - 데이터 모델링·스키마·아키텍처 핵심 결정은 사용자가 직접 설계한다. 요청 없이 답이나 추천을 먼저 쓰지 않는다.
 - 승인한 것만 수정한다. 선택이 필요하면 추천안과 함께 한 번만 묻는다.
 - 문서는 한국어로, 목적에 맞는 내용만 쓴다. 지나치게 세부적인 내용은 쓰지 않는다.
-- 커밋: `docs(범위): 한국어 제목`, 상세는 본문에 목록으로.
 
-## 기획 문서 검토
-- 차단 요소, 모순, 원천과의 사실 불일치만 보고한다. 없으면 "완료 기준 충족"이라 말하고 멈춘다.
-- 미체크 항목은 다시 꺼내지 않고, 새 설계 질문은 PRD 7장에 추가를 제안한다. 재검토는 지난 검토 이후 `git diff`만 본다.
+## 커밋 규칙
+- `타입(범위): 한국어 제목` (타입: docs, feat, fix, test, chore 등), 상세는 본문에 목록으로.
+- 커밋할 파일이 많으면 쪼개서 커밋한다.
+- 작업량이 많은 작업을 시작하기 전에는 반드시 커밋하고 작업을 시작한다.
+
