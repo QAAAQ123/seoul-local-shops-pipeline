@@ -4,6 +4,7 @@
 서울 인허가 공공데이터로 사업체와 지역(행정동)의 생명주기를 추적하는 데이터 파이프라인.
 - 기획: `docs/planning/` (PRD 7장이 미결정 항목의 유일한 목록)
 - 조사: `docs/profiling/`, 근거 노트북 `notebooks/`
+- 스택 선정: `docs/stack-selection/` (PRD 7장 항목을 직접 비교해 결정)
 
 ## 환경
 - Python 3.11, uv (`uv add`, 개발용 `--dev`)
