@@ -1,6 +1,6 @@
 # 인허가 CSV ↔ API 스키마 매핑과 적재 방식
 
-- 근거: [1_csv_profile.md](1_csv_profile.md), [2_api_profile.md](2_api_profile.md), [3_data_source.md](../planning/3_data_source.md)
+- 근거: [1_csv_profile.md](1_csv_profile.md), [2_api_profile.md](2_api_profile.md), [3_data_source.md](../domain/3_data_source.md)
 - 노트북: [6_csv_api_mng_no_link.ipynb](../../notebooks/6_csv_api_mng_no_link.ipynb), [7_csv_api_base_time.ipynb](../../notebooks/7_csv_api_base_time.ipynb) (2026-12-10 실행)
 
 ## 1. CSV로 받을 수 없는 데이터
@@ -144,4 +144,4 @@
   - 문화·체육(노래연습장업 등): `CDFF3242052002000042`
   - 그 외: `3000000-201-1984-00225`
 - 데이터갱신일자 ↔ `DAT_UPDT_PNT`: 둘 다 `YYYY-MM-DD HH:MM:SS` (예: `2026-12-09 22:30:20`). 조회 조건 값만 `YYYYMMDDHHMMSS`
-- 코드값(영업상태코드 등): CSV와 API가 같다. 코드 정의는 [1_state_definition.md](../planning/1_state_definition.md) 1장
+- 코드값(영업상태코드 등): CSV와 API가 같다. 코드 정의는 [1_state_definition.md](../domain/1_state_definition.md) 1장
