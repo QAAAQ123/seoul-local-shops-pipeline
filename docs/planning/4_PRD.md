@@ -50,6 +50,8 @@
 ## 7. 결정 필요 항목
 - [x] 지역 단위: 행정동
 - [x] 전출(05)·기타 상태의 처리 방식: 05는 미분류로 지표·사업체 수에서 제외, 기타는 별도 상태(중도절단 포함)
+- [ ] raw 저장 형식: S3 파일 vs S3 + Iceberg (1단계, [비교](../stack-selection/1_raw_storage_format.md))
+- [ ] DW: PostgreSQL vs DuckDB vs ClickHouse (1단계, [비교](../stack-selection/2_dw_comparison.md))
 - [ ] 업종 연결표 작성 방식 (3단계 전까지)
 - [ ] 사업체 수 증가율 허용 범위 ±α (2단계)
 - [ ] 수요 증가율 허용 범위 ±β (3단계)
