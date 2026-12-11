@@ -18,7 +18,7 @@
 	- 호출 한도: 일간 수집이 업종 API당 하루 500회 안에 든다.
 	- 조회: 정적 BI
 	- 비용: 월 $20 이하
-- **제약**: DW는 열 지향 DB, 오케스트레이터는 Airflow
+- **제약**: 오케스트레이터는 Airflow
 
 ## 3. 아키텍처
 ```mermaid
@@ -36,13 +36,13 @@ flowchart LR
         BOOT["부팅 및 서비스 시작"]
         AF["Airflow"]
         PG["PostgreSQL<br/>Airflow 메타데이터"]
-        CH["ClickHouse<br/>DW"]
+        CH["DW<br/>(미정)"]
         EBS["EBS<br/>영속 저장소"]
         BUILD["정적 사이트 빌드"]
     end
 
     subgraph S3["S3"]
-        RAW["Raw · Iceberg"]
+        RAW["Raw<br/>(형식 미정)"]
         DM["DM · Parquet"]
     end
 
@@ -77,10 +77,10 @@ flowchart LR
 | ID    | 항목      | 결정                   | 근거                                             | 재검토 조건                       |
 | ----- | ------- | -------------------- | ---------------------------------------------- | ---------------------------- |
 | AD-1  | 처리 방식   | 일 단위 배치              | 원천이 일 단위 갱신                                    | 실시간 원천 추가                    |
-| AD-2  | 저장 구조   | 레이크(S3, Iceberg 테이블) + DW | raw 보존(재처리)                                    | DW 비용이 예산 초과                 |
+| AD-2  | 저장 구조   | 레이크(S3) + DW. raw 형식은 (미정) 후보: S3 파일, S3 + Iceberg ([비교](../stack-selection/1_raw_storage_format.md)) | raw 보존(재처리)                                    | DW 비용이 예산 초과                 |
 | AD-3  | 변환 방식   | ELT (dbt)            | 정제·이력·지표를 SQL로 관리                             | –                            |
 | AD-4  | 오케스트레이터 | Airflow (EC2)        | 업종별 반복, 백필, 날짜별 재실행                            | EC2 자원 부족 시 상향               |
-| AD-5  | DW      | ClickHouse (EC2)     | 열 지향, 추가 비용 없음                                   | 배치가 메모리·시간 안에 들지 않음          |
+| AD-5  | DW      | (미정) 후보: PostgreSQL, DuckDB, ClickHouse ([비교](../stack-selection/2_dw_comparison.md)) | – | – |
 | AD-6  | DM      | S3의 Parquet          | 하루 한 번 통째로 읽기만 함. 사이트가 DW와 무관해짐                | 실시간 조회 사용자(동적 BI, API) 발생    |
 | AD-7  | 조회      | 정적 사이트 (Vercel)      | 하루 한 번 빌드로 충분, 조회 서버 불필요                       | 임의 탐색·로그인 필요, DM이 브라우저에 너무 큼 |
 | AD-8  | 실행 환경   | EC2 1대, 배치 시간에만 켬    | 항상 켤 대상 없음, 비용                                 | 항상 켜야 하는 서버 발생               |
