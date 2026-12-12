@@ -59,6 +59,8 @@ flowchart LR
 ## 2. 디렉토리 구조
 ```
 src/seoul_shops/      # 수집·적재 로직 (Python 패키지)
+  common/             # 업종 매핑, 객체 저장소 접근
+  extract/            # CSV·API 수집, 업종별 실행
 dags/                 # Airflow DAG
 dbt/                  # dbt 프로젝트 (models, tests, macros)
 site/                 # 정적 조회 사이트 (AD-12 결정 후)
