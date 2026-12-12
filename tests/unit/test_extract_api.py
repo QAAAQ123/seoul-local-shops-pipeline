@@ -28,10 +28,16 @@ def page(total, items, code="00"):
     body = {"totalCount": total}
     if items is not None:
         body["items"] = {"item": items}
-    resp = MagicMock()
-    resp.json.return_value = {
-        "response": {"header": {"resultCode": code}, "body": body}
-    }
+    return response({"response": {"header": {"resultCode": code}, "body": body}})
+
+
+def response(data, status=200):
+    """HTTP 응답 mock을 만든다. data가 예외면 json()이 그 예외를 던진다."""
+    resp = MagicMock(status_code=status, ok=status < 400)
+    if isinstance(data, Exception):
+        resp.json.side_effect = data
+    else:
+        resp.json.return_value = data
     return resp
 
 
@@ -122,13 +128,38 @@ def test_midway_failure_writes_nothing():
     assert client.objects == {}
 
 
-def test_http_error_raises_without_secret():
-    resp = page(0, None)
-    resp.raise_for_status.side_effect = requests.HTTPError(f"500 ?serviceKey={SECRET}")
+def test_non_json_response_raises_with_http_status_without_secret():
+    err = requests.JSONDecodeError("Expecting value", f"<xml>{SECRET}</xml>", 0)
+    resp = response(err, status=500)
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
         extract_api(FakeClient(), "pharmacy", RUN_DATE)
+    assert "응답 형식 오류" in str(exc.value)
+    assert "HTTP 500" in str(exc.value)
     assert SECRET not in str(exc.value)
     assert exc.value.__cause__ is None
+
+
+def test_gateway_error_shows_http_status_and_code():
+    gateway = {
+        "OpenAPI_ServiceResponse": {
+            "cmmMsgHeader": {
+                "errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
+                "returnAuthMsg": "등록되지 않은 서비스키",
+                "returnReasonCode": "30",
+            }
+        }
+    }
+    client = FakeClient()
+    with (
+        patch("requests.get", return_value=response(gateway, status=403)),
+        pytest.raises(RuntimeError) as exc,
+    ):
+        extract_api(client, "pharmacy", RUN_DATE)
+    msg = str(exc.value)
+    assert "HTTP 403" in msg
+    assert "resultCode=30" in msg
+    assert "SERVICE_KEY_IS_NOT_REGISTERED_ERROR" in msg
+    assert client.objects == {}
 
 
 def test_api_error_code_raises_without_secret():
@@ -149,6 +180,7 @@ def test_api_error_code_message_and_description():
     ):
         extract_api(FakeClient(), "pharmacy", RUN_DATE)
     msg = str(exc.value)
+    assert "HTTP 200" in msg
     assert "resultCode=22" in msg
     assert "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR" in msg
     assert "일일 호출 허용량을 초과" in msg

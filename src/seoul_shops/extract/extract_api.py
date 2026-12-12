@@ -38,7 +38,7 @@ def extract_api(
         저장한 data.json 객체 키.
 
     Raises:
-        RuntimeError: 인증키가 없거나, HTTP·API 오류일 때.
+        RuntimeError: 인증키가 없거나, HTTP·API 오류이거나, 응답이 JSON이 아닐 때.
     """
     api_key = os.environ.get("DATA_GO_KR_API_KEY")
     if not api_key:
@@ -62,19 +62,28 @@ def extract_api(
             resp = requests.get(
                 url, params=params | {"pageNo": page_no}, timeout=TIMEOUT
             )
-            resp.raise_for_status()
         except requests.RequestException as e:
             raise RuntimeError(
                 f"API 요청 실패: {industry} ({type(e).__name__})"
             ) from None
-        response = resp.json()["response"]
-        code = response.get("header", {}).get("resultCode", "00")
-        if code != "00":
+        try:
+            data = resp.json()
+        except ValueError:
+            raise RuntimeError(
+                f"API 응답 형식 오류: {industry} (HTTP {resp.status_code})"
+            ) from None
+        # 정상 응답은 response.header, 게이트웨이 오류는 cmmMsgHeader에 코드가 있다
+        header = data.get("response", {}).get("header") or data.get(
+            "OpenAPI_ServiceResponse", {}
+        ).get("cmmMsgHeader", {})
+        code = header.get("resultCode", header.get("returnReasonCode"))
+        if not resp.ok or code not in ("00", None):
             name, desc = RESULT_CODES.get(code, ("UNKNOWN_ERROR", "알 수 없는 코드"))
             raise RuntimeError(
-                f"API 오류 응답: {industry} (resultCode={code}, {name}) {desc}"
+                f"API 오류 응답: {industry} "
+                f"(HTTP {resp.status_code}, resultCode={code}, {name}) {desc}"
             )
-        body = response["body"]
+        body = data["response"]["body"]
         total = int(body["totalCount"])
         pages = max(1, math.ceil(total / PAGE_SIZE))
         items = (body.get("items") or {}).get("item") or []

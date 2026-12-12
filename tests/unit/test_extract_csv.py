@@ -23,13 +23,14 @@ class FakeClient:
         self.objects[Key] = Body if isinstance(Body, bytes) else Body.read()
 
 
-def fake_response(chunks=(SAMPLE,), error=None):
+def fake_response(
+    chunks=(SAMPLE,), status=200, content_type="application/x-msdownload;charset=CP949"
+):
     """requests.get 대체용 응답 mock을 만든다."""
-    resp = MagicMock()
+    resp = MagicMock(status_code=status, ok=status < 400)
+    resp.headers = {"Content-Type": content_type}
     resp.__enter__.return_value = resp
     resp.iter_content.return_value = iter(chunks)
-    if error:
-        resp.raise_for_status.side_effect = error
     return resp
 
 
@@ -51,11 +52,22 @@ def test_pet_grooming_raises_value_error():
     get.assert_not_called()
 
 
-def test_http_error_writes_nothing():
+def test_http_error_shows_status_and_writes_nothing():
     client = FakeClient()
-    resp = fake_response(error=requests.HTTPError("500"))
-    with patch("requests.get", return_value=resp), pytest.raises(requests.HTTPError):
+    resp = fake_response(status=500)
+    with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
         extract_csv(client, "pharmacy", RUN_DATE)
+    assert "HTTP 500" in str(exc.value)
+    assert client.objects == {}
+
+
+def test_html_response_raises_and_writes_nothing():
+    client = FakeClient()
+    resp = fake_response(chunks=[b"<html>alert</html>"], content_type="text/html")
+    with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
+        extract_csv(client, "pharmacy", RUN_DATE)
+    assert "HTTP 200" in str(exc.value)
+    assert "text/html" in str(exc.value)
     assert client.objects == {}
 
 
@@ -65,9 +77,11 @@ def test_midway_failure_writes_nothing():
     resp.iter_content.side_effect = requests.ConnectionError("끊김")
     with (
         patch("requests.get", return_value=resp),
-        pytest.raises(requests.ConnectionError),
+        pytest.raises(RuntimeError) as exc,
     ):
         extract_csv(client, "pharmacy", RUN_DATE)
+    assert "CSV 요청 실패" in str(exc.value)
+    assert exc.value.__cause__ is None
     assert client.objects == {}
 
 

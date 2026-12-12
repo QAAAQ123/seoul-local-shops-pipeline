@@ -26,7 +26,7 @@ def extract_csv(client, industry: str, run_date: date, bucket: str = BUCKET) -> 
 
     Raises:
         ValueError: CSV가 없는 업종일 때.
-        requests.RequestException: 다운로드 실패 시.
+        RuntimeError: 다운로드 실패, HTTP 오류이거나 HTML 응답일 때.
     """
     csv_inf_id = INDUSTRIES[industry].csv_inf_id
     if csv_inf_id is None:
@@ -34,10 +34,21 @@ def extract_csv(client, industry: str, run_date: date, bucket: str = BUCKET) -> 
     url = CSV_URL.format(csv_inf_id=csv_inf_id)
     key = raw_key("csv", industry, run_date, "data.csv")
     with tempfile.TemporaryFile() as tmp:
-        with requests.get(url, stream=True, timeout=TIMEOUT) as resp:
-            resp.raise_for_status()
-            for chunk in resp.iter_content(CHUNK_SIZE):
-                tmp.write(chunk)
+        try:
+            with requests.get(url, stream=True, timeout=TIMEOUT) as resp:
+                # 잘못된 요청은 HTTP 200 + HTML 경고 페이지로 온다
+                content_type = resp.headers.get("Content-Type", "")
+                if not resp.ok or "text/html" in content_type:
+                    raise RuntimeError(
+                        f"CSV 오류 응답: {industry} "
+                        f"(HTTP {resp.status_code}, {content_type})"
+                    )
+                for chunk in resp.iter_content(CHUNK_SIZE):
+                    tmp.write(chunk)
+        except requests.RequestException as e:
+            raise RuntimeError(
+                f"CSV 요청 실패: {industry} ({type(e).__name__})"
+            ) from None
         size = tmp.tell()
         tmp.seek(0)
         put_raw(client, key, tmp, bucket)
