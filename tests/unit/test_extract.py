@@ -52,5 +52,5 @@ def test_industries_subset_only():
     ex.assert_called_once()
     assert ex.call_args.args[1:3] == ("pharmacy", RUN_DATE)
     with patch("seoul_shops.extract.extract_api") as ex:
-        run_api(object(), RUN_DATE, SINCE, UNTIL, ["clinic", "gym"])
-    assert [c.args[1] for c in ex.call_args_list] == ["clinic", "gym"]
+        run_api(object(), RUN_DATE, SINCE, UNTIL, ["clinic", "fitness_center"])
+    assert [c.args[1] for c in ex.call_args_list] == ["clinic", "fitness_center"]

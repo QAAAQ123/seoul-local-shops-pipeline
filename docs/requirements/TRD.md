@@ -53,10 +53,10 @@
 - 재실행: 같은 날 같은 업종은 같은 키에 덮어쓴다. 실패한 업종만 다시 쓴다. 다른 날 재실행하면 새 `date` 경로에 쌓인다
 - 인코딩: 변환 없이 원본 바이트 저장
 - 업종 (20개)
-	- 약국(pharmacy), 의원(clinic), 안경업(optician), 동물미용업(pet_grooming), 동물병원(animal_hospital)
-	- 노래연습장업(karaoke), 인터넷컴퓨터게임시설제공업(internet_cafe), 숙박업(lodging), 미용업(beauty_salon), 이용업(barbershop)
-	- 세탁업(laundry), 당구장업(billiards), 체력단련장업(gym), 체육도장업(martial_arts), 목욕장업(bathhouse)
-	- 제과점영업(bakery), 일반음식점(restaurant), 휴게음식점(snack_bar), 단란주점영업(karaoke_bar), 유흥주점영업(entertainment_bar)
+	- 약국(pharmacy), 의원(clinic), 안경업(optical_shop), 동물미용업(pet_grooming), 동물병원(animal_hospital)
+	- 노래연습장업(karaoke_room), 인터넷컴퓨터게임시설제공업(pc_bang), 숙박업(lodging), 미용업(beauty_salon), 이용업(barber_shop)
+	- 세탁업(laundry), 당구장업(billiard_hall), 체력단련장업(fitness_center), 체육도장업(martial_arts_dojo), 목욕장업(public_bath)
+	- 제과점영업(bakery), 일반음식점(general_restaurant), 휴게음식점(rest_cafe), 단란주점영업(singing_bar), 유흥주점영업(entertainment_bar)
 - 제외
 	- 동물미용업: CSV가 없어 CSV 적재 대상에서 제외
 	- 일반음식점(신)·휴게음식점(신): 모든 적재에서 제외
