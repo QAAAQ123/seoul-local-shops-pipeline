@@ -2,9 +2,28 @@
   "project": "seoul-local-shops-pipeline",
   "phase": "raw-extract",
   "steps": [
-    { "step": 0, "name": "storage-config", "status": "pending" },
-    { "step": 1, "name": "csv-extract", "status": "pending" },
-    { "step": 2, "name": "api-extract", "status": "pending" },
-    { "step": 3, "name": "extract-runner", "status": "pending" }
-  ]
+    {
+      "step": 0,
+      "name": "storage-config",
+      "status": "completed",
+      "started_at": "2026-12-12T12:09:08+0900",
+      "summary": "industries.py(Industry, INDUSTRIES 20개) + storage.py(BUCKET, get_client(), raw_key(source, industry, run_date, name), put_raw(client, key, body, bucket=BUCKET), put_manifest(client, source, industry, run_date, manifest, bucket=BUCKET)) + 단위·MinIO 통합 테스트"
+    },
+    {
+      "step": 1,
+      "name": "csv-extract",
+      "status": "pending"
+    },
+    {
+      "step": 2,
+      "name": "api-extract",
+      "status": "pending"
+    },
+    {
+      "step": 3,
+      "name": "extract-runner",
+      "status": "pending"
+    }
+  ],
+  "created_at": "2026-12-12T12:09:08+0900"
 }
