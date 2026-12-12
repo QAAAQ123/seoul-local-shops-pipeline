@@ -1,4 +1,5 @@
 import json
+import math
 import os
 from datetime import UTC, date, datetime
 
@@ -53,8 +54,9 @@ def extract_api(
         "returnType": "json",
     } | {f"cond[{k}]": v for k, v in conditions.items()}
 
-    rows, page_no, total = [], 1, 0
-    while True:
+    rows, page_no, pages = [], 0, 1
+    while page_no < pages:
+        page_no += 1
         try:
             resp = requests.get(
                 url, params=params | {"pageNo": page_no}, timeout=TIMEOUT
@@ -70,11 +72,9 @@ def extract_api(
             raise RuntimeError(f"API 오류 응답: {industry} (resultCode={code})")
         body = response["body"]
         total = int(body["totalCount"])
+        pages = max(1, math.ceil(total / PAGE_SIZE))
         items = (body.get("items") or {}).get("item") or []
         rows += items if isinstance(items, list) else [items]
-        if page_no * PAGE_SIZE >= total:
-            break
-        page_no += 1
 
     key = raw_key("api", industry, run_date, "data.json")
     put_raw(client, key, json.dumps(rows, ensure_ascii=False).encode("utf-8"), bucket)
@@ -84,7 +84,7 @@ def extract_api(
         "conditions": conditions
         | {"since": since and since.isoformat(), "until": until and until.isoformat()},
         "total_count": total,
-        "pages": page_no,
+        "pages": pages,
     }
     put_manifest(client, "api", industry, run_date, manifest, bucket)
     return key
