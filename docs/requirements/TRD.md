@@ -41,7 +41,27 @@
 	- 일간: 업종당 서울 하루 변경 100건마다 1회 (최소 1회). 2026-11-23 ~ 12-06 실측 최대는 일반음식점 254건(3회), 나머지 업종 76건 이하(1회) → 20개 업종 하루 약 22회
 	- 백필(이력조회): 업종당 약 340~1,000회 → 일일 한도(500회)를 넘어 며칠에 나눠 실행
 
-### 5.2 품질 체크
+### 5.2 raw 저장 구조
+- 저장소: S3 (로컬 개발은 MinIO, `docker-compose.dev.yml`), 버킷 `seoul-shops-raw` (CSV·API 공용)
+- 키: `businesses/{csv|api}/industry={업종 영어}/date=YYYY-MM-DD/` (파티션 표기 `이름=값`)
+	- `date`: 다운로드 실행일. 재다운로드 시 이전 원본을 덮어쓰지 않도록 둔다
+- 객체 (키 폴더 안)
+	- CSV: `data.csv`. 원본 그대로
+	- API: `data.json`. 날짜·업종별 하나. 여러 페이지는 하나로 합치고, 변경 0건인 날은 빈 JSON
+	- 수집 메타데이터: `_manifest.json`. 다운로드 시각, 원본 URL, 요청 조건. 읽을 때는 `data.*`만 지정한다
+	- 예: `seoul-shops-raw/businesses/csv/industry=pharmacy/date=2026-12-12/data.csv`
+- 재실행: 같은 날 같은 업종은 같은 키에 덮어쓴다. 실패한 업종만 다시 쓴다. 다른 날 재실행하면 새 `date` 경로에 쌓인다
+- 인코딩: 변환 없이 원본 바이트 저장
+- 업종 (20개)
+	- 약국(pharmacy), 의원(clinic), 안경업(optician), 동물미용업(pet_grooming), 동물병원(animal_hospital)
+	- 노래연습장업(karaoke), 인터넷컴퓨터게임시설제공업(internet_cafe), 숙박업(lodging), 미용업(beauty_salon), 이용업(barbershop)
+	- 세탁업(laundry), 당구장업(billiards), 체력단련장업(gym), 체육도장업(martial_arts), 목욕장업(bathhouse)
+	- 제과점영업(bakery), 일반음식점(restaurant), 휴게음식점(snack_bar), 단란주점영업(karaoke_bar), 유흥주점영업(entertainment_bar)
+- 제외
+	- 동물미용업: CSV가 없어 CSV 적재 대상에서 제외
+	- 일반음식점(신)·휴게음식점(신): 모든 적재에서 제외
+
+### 5.3 품질 체크
 - 관리번호 중복
 - 폐업·말소 행의 폐업일자 채움 비율
 - 좌표·지번주소 결측 비율, 서울 범위 밖 위경도
