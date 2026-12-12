@@ -16,7 +16,7 @@
       "status": "completed",
       "started_at": "2026-12-12T12:09:46+0900",
       "summary": "extract_csv.py: extract_csv(client, industry, run_date, bucket) — CSV 스트리밍 다운로드(임시 파일) 후 data.csv 원본 바이트 저장 + _manifest.json(downloaded_at, source_url, bytes), csv_inf_id 없으면 ValueError + 단위 테스트 5개",
-      "completed_at": "2026-12-12T12:10:08+0900"
+      "completed_at": "2026-12-12T12:10:15+0900"
     },
     {
       "step": 2,
