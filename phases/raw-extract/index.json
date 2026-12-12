@@ -1,0 +1,10 @@
+{
+  "project": "seoul-local-shops-pipeline",
+  "phase": "raw-extract",
+  "steps": [
+    { "step": 0, "name": "storage-config", "status": "pending" },
+    { "step": 1, "name": "csv-extract", "status": "pending" },
+    { "step": 2, "name": "api-extract", "status": "pending" },
+    { "step": 3, "name": "extract-runner", "status": "pending" }
+  ]
+}
