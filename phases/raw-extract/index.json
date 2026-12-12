@@ -21,7 +21,10 @@
     {
       "step": 2,
       "name": "api-extract",
-      "status": "pending"
+      "status": "completed",
+      "started_at": "2026-12-12T12:10:15+0900",
+      "summary": "extract_api.py: extract_api(client, industry, run_date, since, until, bucket) — /info 서울 전체(6110000_ALL)를 100건씩 페이지 순회해 items를 하나의 배열로 합쳐 data.json 저장(전 페이지 수신 후에만 쓰기) + _manifest.json(downloaded_at, source_url, conditions, total_count, pages), 키 없음·HTTP·API 오류는 키 미노출 RuntimeError + 단위 테스트 11개",
+      "completed_at": "2026-12-12T12:20:00+0900"
     },
     {
       "step": 3,
