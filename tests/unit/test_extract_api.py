@@ -142,6 +142,27 @@ def test_api_error_code_raises_without_secret():
     assert client.objects == {}
 
 
+def test_api_error_code_message_and_description():
+    with (
+        patch("requests.get", return_value=page(0, None, code="22")),
+        pytest.raises(RuntimeError) as exc,
+    ):
+        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+    msg = str(exc.value)
+    assert "resultCode=22" in msg
+    assert "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR" in msg
+    assert "일일 호출 허용량을 초과" in msg
+
+
+def test_unknown_api_error_code_still_raises():
+    with (
+        patch("requests.get", return_value=page(0, None, code="99")),
+        pytest.raises(RuntimeError) as exc,
+    ):
+        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+    assert "resultCode=99" in str(exc.value)
+
+
 def test_missing_api_key_raises(monkeypatch):
     monkeypatch.delenv("DATA_GO_KR_API_KEY")
     with patch("requests.get") as get, pytest.raises(RuntimeError):

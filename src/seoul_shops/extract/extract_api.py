@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 
 import requests
 
+from seoul_shops.common.data_go_kr_codes import RESULT_CODES
 from seoul_shops.common.industries import API_URL, INDUSTRIES
 from seoul_shops.common.storage import BUCKET, put_manifest, put_raw, raw_key
 
@@ -69,7 +70,10 @@ def extract_api(
         response = resp.json()["response"]
         code = response.get("header", {}).get("resultCode", "00")
         if code != "00":
-            raise RuntimeError(f"API 오류 응답: {industry} (resultCode={code})")
+            name, desc = RESULT_CODES.get(code, ("UNKNOWN_ERROR", "알 수 없는 코드"))
+            raise RuntimeError(
+                f"API 오류 응답: {industry} (resultCode={code}, {name}) {desc}"
+            )
         body = response["body"]
         total = int(body["totalCount"])
         pages = max(1, math.ceil(total / PAGE_SIZE))
