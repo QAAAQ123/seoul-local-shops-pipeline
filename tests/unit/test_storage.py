@@ -1,6 +1,6 @@
 from datetime import date
 
-from seoul_shops import storage
+from seoul_shops.common import storage
 
 
 def test_raw_key_형식():

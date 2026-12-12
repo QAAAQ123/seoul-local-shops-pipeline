@@ -3,8 +3,8 @@ from datetime import UTC, date, datetime
 
 import requests
 
-from seoul_shops.industries import CSV_URL, INDUSTRIES
-from seoul_shops.storage import BUCKET, put_manifest, put_raw, raw_key
+from seoul_shops.common.industries import CSV_URL, INDUSTRIES
+from seoul_shops.common.storage import BUCKET, put_manifest, put_raw, raw_key
 
 CHUNK_SIZE = 1024 * 1024
 TIMEOUT = (10, 300)

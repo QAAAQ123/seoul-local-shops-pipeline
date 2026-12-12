@@ -1,4 +1,4 @@
-from seoul_shops.industries import INDUSTRIES
+from seoul_shops.common.industries import INDUSTRIES
 
 
 def test_업종_20개():

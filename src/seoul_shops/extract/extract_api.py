@@ -4,8 +4,8 @@ from datetime import UTC, date, datetime
 
 import requests
 
-from seoul_shops.industries import API_URL, INDUSTRIES
-from seoul_shops.storage import BUCKET, put_manifest, put_raw, raw_key
+from seoul_shops.common.industries import API_URL, INDUSTRIES
+from seoul_shops.common.storage import BUCKET, put_manifest, put_raw, raw_key
 
 PAGE_SIZE = 100
 TIMEOUT = 60

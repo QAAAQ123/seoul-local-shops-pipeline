@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from seoul_shops.extract_csv import extract_csv
+from seoul_shops.extract.extract_csv import extract_csv
 
 RUN_DATE = date(2026, 12, 12)
 SAMPLE = "관리번호,사업장명\n1,약국".encode("cp949")

@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from botocore.exceptions import EndpointConnectionError
 
-from seoul_shops import storage
+from seoul_shops.common import storage
 
 TEST_BUCKET = "seoul-shops-raw-test"
 

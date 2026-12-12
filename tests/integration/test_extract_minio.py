@@ -6,8 +6,8 @@ import pytest
 import requests
 from botocore.exceptions import EndpointConnectionError
 
-from seoul_shops import storage
-from seoul_shops.extract import run_api, run_csv
+from seoul_shops.common import storage
+from seoul_shops.extract.runner import run_api, run_csv
 
 TEST_BUCKET = "seoul-shops-raw-extract-test"
 D1 = date(2026, 12, 12)

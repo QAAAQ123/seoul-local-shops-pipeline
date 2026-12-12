@@ -1,10 +1,10 @@
 from collections.abc import Callable
 from datetime import date, datetime
 
-from seoul_shops.extract_api import extract_api
-from seoul_shops.extract_csv import extract_csv
-from seoul_shops.industries import INDUSTRIES
-from seoul_shops.storage import BUCKET
+from seoul_shops.extract.extract_api import extract_api
+from seoul_shops.extract.extract_csv import extract_csv
+from seoul_shops.common.industries import INDUSTRIES
+from seoul_shops.common.storage import BUCKET
 
 
 def _run(task: Callable[[str], object], keys: list[str]) -> dict[str, Exception]:

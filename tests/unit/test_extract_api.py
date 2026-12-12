@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from seoul_shops.extract_api import extract_api
+from seoul_shops.extract.extract_api import extract_api
 
 RUN_DATE = date(2026, 12, 12)
 SECRET = "SECRET-KEY-123"
