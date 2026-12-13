@@ -23,7 +23,7 @@ class FakeClient:
         self.objects[Key] = Body if isinstance(Body, bytes) else Body.read()
 
 
-def page(total, items, code="00"):
+def page(total, items, code="0"):
     """API 응답 mock을 만든다."""
     body = {"totalCount": total}
     if items is not None:

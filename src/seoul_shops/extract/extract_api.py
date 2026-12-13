@@ -77,7 +77,7 @@ def extract_api(
             "OpenAPI_ServiceResponse", {}
         ).get("cmmMsgHeader", {})
         code = header.get("resultCode", header.get("returnReasonCode"))
-        if not resp.ok or code not in ("00", None):
+        if not resp.ok or code not in ("0", None):
             name, desc = RESULT_CODES.get(code, ("UNKNOWN_ERROR", "알 수 없는 코드"))
             raise RuntimeError(
                 f"API 오류 응답: {industry} "

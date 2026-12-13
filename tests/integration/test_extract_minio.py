@@ -45,7 +45,7 @@ def api_resp(url, **_):
     resp = MagicMock()
     resp.json.return_value = {
         "response": {
-            "header": {"resultCode": "00"},
+            "header": {"resultCode": "0"},
             "body": {"totalCount": len(items), "items": {"item": items}},
         }
     }
