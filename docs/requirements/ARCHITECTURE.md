@@ -25,7 +25,7 @@ flowchart LR
     end
 
     subgraph S3["S3"]
-        RAW["Raw<br/>(형식 미정)"]
+        RAW["Raw<br/>CSV·JSON 원본"]
         DM["DM · Parquet"]
     end
 
