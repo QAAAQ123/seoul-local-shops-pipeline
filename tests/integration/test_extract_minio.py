@@ -33,7 +33,8 @@ def client(monkeypatch):
 
 def csv_resp(url, **_):
     """CSV 다운로드 응답 mock."""
-    resp = MagicMock()
+    resp = MagicMock(status_code=200, ok=True)
+    resp.headers = {"Content-Type": "application/x-msdownload;charset=CP949"}
     resp.__enter__.return_value = resp
     resp.iter_content.return_value = [CSV_BYTES]
     return resp
@@ -42,7 +43,7 @@ def csv_resp(url, **_):
 def api_resp(url, **_):
     """API 응답 mock. pharmacy만 1건, 나머지는 변경 0건."""
     items = [{"MNG_NO": "1"}] if "/pharmacies/" in url else []
-    resp = MagicMock()
+    resp = MagicMock(status_code=200, ok=True)
     resp.json.return_value = {
         "response": {
             "header": {"resultCode": "0"},
