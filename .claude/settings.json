@@ -19,6 +19,26 @@
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_env.py\""
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_danger.py\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.sh\"",
+            "timeout": 300
+          }
+        ]
       }
     ]
   }

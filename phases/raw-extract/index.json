@@ -1,0 +1,40 @@
+{
+  "project": "seoul-local-shops-pipeline",
+  "phase": "raw-extract",
+  "steps": [
+    {
+      "step": 0,
+      "name": "storage-config",
+      "status": "completed",
+      "started_at": "2026-12-12T12:09:08+0900",
+      "summary": "industries.py(Industry, INDUSTRIES 20개) + storage.py(BUCKET, get_client(), raw_key(source, industry, run_date, name), put_raw(client, key, body, bucket=BUCKET), put_manifest(client, source, industry, run_date, manifest, bucket=BUCKET)) + 단위·MinIO 통합 테스트",
+      "completed_at": "2026-12-12T12:09:46+0900"
+    },
+    {
+      "step": 1,
+      "name": "csv-extract",
+      "status": "completed",
+      "started_at": "2026-12-12T12:09:46+0900",
+      "summary": "extract_csv.py: extract_csv(client, industry, run_date, bucket) — CSV 스트리밍 다운로드(임시 파일) 후 data.csv 원본 바이트 저장 + _manifest.json(downloaded_at, source_url, bytes), csv_inf_id 없으면 ValueError + 단위 테스트 5개",
+      "completed_at": "2026-12-12T12:10:15+0900"
+    },
+    {
+      "step": 2,
+      "name": "api-extract",
+      "status": "completed",
+      "started_at": "2026-12-12T12:10:15+0900",
+      "summary": "extract_api.py: extract_api(client, industry, run_date, since, until, bucket) — /info 서울 전체(6110000_ALL)를 100건씩 페이지 순회해 items를 하나의 배열로 합쳐 data.json 저장(전 페이지 수신 후에만 쓰기) + _manifest.json(downloaded_at, source_url, conditions, total_count, pages), 키 없음·HTTP·API 오류는 키 미노출 RuntimeError + 단위 테스트 11개",
+      "completed_at": "2026-12-12T12:11:10+0900"
+    },
+    {
+      "step": 3,
+      "name": "extract-runner",
+      "status": "completed",
+      "started_at": "2026-12-12T12:11:10+0900",
+      "summary": "extract.py: run_csv(client, run_date, industries=None, bucket)·run_api(client, run_date, since, until, industries=None, bucket) — 업종 순회, 한 업종 실패해도 계속 진행하고 실패 {업종: 예외} 반환(run_csv 기본 19개, run_api 20개) + 단위 테스트 5개 + MinIO 통합 테스트 5개(키·멱등·새 date 경로·실패 격리·변경 0건 [])",
+      "completed_at": "2026-12-12T12:11:52+0900"
+    }
+  ],
+  "created_at": "2026-12-12T12:09:08+0900",
+  "completed_at": "2026-12-12T12:11:52+0900"
+}
