@@ -3,9 +3,8 @@
 ## 프로젝트
 서울 인허가 공공데이터로 사업체와 지역(행정동)의 생명주기를 추적하는 데이터 파이프라인.
 - 도메인 정의: `docs/domain/` (상태·지표·데이터 원천)
-- 요구사항: `docs/requirements/` 
+- 요구사항: `docs/requirements/` (PRD·TRD·ARCHITECTURE·ADR)
 - 데이터 조사: `docs/profiling/`, 근거 노트북 `notebooks/`
-- 아키텍처: `docs/requirements/ARCHITECTURE.md`, 결정: `docs/requirements/ADR.md`
 - API 키: `.env` (형식: `.env.example`)
 
 ## 개발 프로세스
@@ -14,7 +13,7 @@
 - 모든 함수에는 Google Docstring으로 함수 주석을 작성할 것
 - `src/seoul_shops/`의 모듈은 기능별 하위 패키지로 분리할 것
 - 검사: `uv run pytest`, `uv run ruff check`, `uv run ruff format`. 커밋 시 pre-commit이 ruff 린트·포맷을 실행한다.
-
+- 테스트는 `tests/unit·integration·e2e/` 디렉터리로 마커가 붙는다. `uv run pytest -m unit`으로 골라 실행. integration은 MinIO(`docker-compose.dev.yaml`)가 필요하다.
 
 ## 기술 스택
 - Python 3.11 (uv), Airflow, dbt, docker, AWS (S3·EC2), Vercel
