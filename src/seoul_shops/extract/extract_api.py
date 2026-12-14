@@ -118,13 +118,15 @@ def _extract(
             "OpenAPI_ServiceResponse", {}
         ).get("cmmMsgHeader", {})
         code = header.get("resultCode", header.get("returnReasonCode"))
-        if not resp.ok or code not in ("0", None):
+        if not resp.ok or code != "0":
             name, desc = RESULT_CODES.get(code, ("UNKNOWN_ERROR", "알 수 없는 코드"))
             raise RuntimeError(
                 f"API 오류 응답: {industry} "
                 f"(HTTP {resp.status_code}, resultCode={code}, {name}) {desc}"
             )
-        body = data["response"]["body"]
+        body = data["response"].get("body")
+        if body is None:
+            raise RuntimeError(f"API 오류 응답: {industry} (body 없음)")
         total = int(body["totalCount"])
         pages = max(1, math.ceil(total / PAGE_SIZE))
         items = (body.get("items") or {}).get("item") or []

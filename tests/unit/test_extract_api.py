@@ -187,6 +187,25 @@ def test_api_error_code_message_and_description(code, name, desc):
     assert desc in msg
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"response": {"body": {"totalCount": 0}}},
+        {"response": {"header": {"resultCode": "0"}}},
+    ],
+    ids=["no_response", "no_header", "no_body"],
+)
+def test_malformed_response_raises(data):
+    client = FakeClient()
+    with (
+        patch("requests.get", return_value=response(data)),
+        pytest.raises(RuntimeError, match="API 오류 응답: pharmacy"),
+    ):
+        extract_api(client, "pharmacy")
+    assert client.objects == {}
+
+
 def test_missing_api_key_raises(monkeypatch):
     monkeypatch.delenv("DATA_GO_KR_API_KEY")
     with patch("requests.get") as get, pytest.raises(RuntimeError):
