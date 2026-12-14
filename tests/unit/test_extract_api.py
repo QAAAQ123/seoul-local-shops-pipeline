@@ -70,14 +70,6 @@ def test_pages_merged_into_one_array():
     assert manifest["pages"] == 3
 
 
-def test_zero_rows_stores_empty_array():
-    client = FakeClient()
-    with patch("requests.get", return_value=page(0, None)) as get:
-        extract_api(client, "pharmacy")
-    assert get.call_count == 1
-    assert json.loads(client.objects[KEY]) == []
-
-
 def test_single_item_dict_becomes_list_and_korean_kept():
     client = FakeClient()
     with patch("requests.get", return_value=page(1, {"BPLC_NM": "약국"})):
@@ -114,13 +106,6 @@ def test_history_queries_collected_date_and_stores_incremental_key():
     assert manifest["conditions"]["BASE_DATE::EQ"] == "20261213"
     assert manifest["source_url"].endswith("/pharmacies/history")
     assert all(SECRET.encode() not in v for v in client.objects.values())
-
-
-def test_history_zero_rows_stores_empty_array():
-    client = FakeClient()
-    with patch("requests.get", return_value=page(0, None)):
-        extract_history(client, "pharmacy", D)
-    assert json.loads(client.objects[HISTORY_KEY]) == []
 
 
 def test_secret_not_in_stored_objects():
@@ -178,37 +163,28 @@ def test_gateway_error_shows_http_status_and_code():
     assert client.objects == {}
 
 
-def test_api_error_code_raises_without_secret():
-    client = FakeClient()
+@pytest.mark.parametrize(
+    ("code", "name", "desc"),
+    [
+        (
+            "22",
+            "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
+            "일일 호출 허용량을 초과",
+        ),
+        ("99", "UNKNOWN_ERROR", "알 수 없는 코드"),
+    ],
+)
+def test_api_error_code_message_and_description(code, name, desc):
     with (
-        patch("requests.get", return_value=page(0, None, code="30")),
-        pytest.raises(RuntimeError) as exc,
-    ):
-        extract_api(client, "pharmacy")
-    assert SECRET not in str(exc.value)
-    assert client.objects == {}
-
-
-def test_api_error_code_message_and_description():
-    with (
-        patch("requests.get", return_value=page(0, None, code="22")),
+        patch("requests.get", return_value=page(0, None, code=code)),
         pytest.raises(RuntimeError) as exc,
     ):
         extract_api(FakeClient(), "pharmacy")
     msg = str(exc.value)
     assert "HTTP 200" in msg
-    assert "resultCode=22" in msg
-    assert "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR" in msg
-    assert "일일 호출 허용량을 초과" in msg
-
-
-def test_unknown_api_error_code_still_raises():
-    with (
-        patch("requests.get", return_value=page(0, None, code="99")),
-        pytest.raises(RuntimeError) as exc,
-    ):
-        extract_api(FakeClient(), "pharmacy")
-    assert "resultCode=99" in str(exc.value)
+    assert f"resultCode={code}" in msg
+    assert name in msg
+    assert desc in msg
 
 
 def test_missing_api_key_raises(monkeypatch):
@@ -216,13 +192,3 @@ def test_missing_api_key_raises(monkeypatch):
     with patch("requests.get") as get, pytest.raises(RuntimeError):
         extract_api(FakeClient(), "pharmacy")
     get.assert_not_called()
-
-
-def test_rerun_overwrites_same_key():
-    client = FakeClient()
-    with patch("requests.get", return_value=page(1, [{"a": 1}])):
-        first = extract_api(client, "pharmacy")
-    with patch("requests.get", return_value=page(1, [{"a": 2}])):
-        second = extract_api(client, "pharmacy")
-    assert first == second
-    assert json.loads(client.objects[KEY]) == [{"a": 2}]

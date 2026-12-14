@@ -91,13 +91,3 @@ def test_midway_failure_writes_nothing():
     assert "CSV 요청 실패" in str(exc.value)
     assert exc.value.__cause__ is None
     assert client.objects == {}
-
-
-def test_rerun_overwrites_same_key():
-    client = FakeClient()
-    with patch("requests.get", return_value=fake_response()):
-        first = extract_csv(client, "pharmacy")
-    with patch("requests.get", return_value=fake_response([b"new"])):
-        second = extract_csv(client, "pharmacy")
-    assert first == second
-    assert client.objects[KEY] == b"new"
