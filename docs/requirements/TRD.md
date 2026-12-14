@@ -43,7 +43,7 @@
 	- 백필(이력조회): 업종당 약 340~1,000회 → 일일 한도(500회)를 넘어 며칠에 나눠 실행
 
 ### 5.2 raw 저장 구조
-- 저장소: S3 (로컬 개발은 MinIO, `docker-compose.dev.yml`), 버킷 `seoul-shops-raw` (CSV·API 공용)
+- 저장소: S3 (로컬 개발은 MinIO, `docker-compose.dev.yaml`), 버킷 `seoul-shops-raw` (CSV·API 공용)
 - 키: `businesses/{csv|api}/industry={업종 영어}/date=YYYY-MM-DD/` (파티션 표기 `이름=값`)
 	- `date`: 다운로드 실행일. 재다운로드 시 이전 원본을 덮어쓰지 않도록 둔다
 - 객체 (키 폴더 안)
