@@ -3,9 +3,14 @@ from datetime import date
 from seoul_shops.common import storage
 
 
-def test_raw_key_형식():
-    key = storage.raw_key("csv", "pharmacy", date(2026, 12, 12), "data.csv")
-    assert key == "businesses/csv/industry=pharmacy/date=2026-12-12/data.csv"
+def test_raw_key_초기():
+    key = storage.raw_key("pharmacy", "data.csv")
+    assert key == "businesses/initial/industry=pharmacy/data.csv"
+
+
+def test_raw_key_증분():
+    key = storage.raw_key("pharmacy", "data.json", date(2026, 12, 12))
+    assert key == "businesses/incremental/industry=pharmacy/date=2026-12-12/data.json"
 
 
 def test_get_client_기본값(monkeypatch):

@@ -1,5 +1,5 @@
 import tempfile
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 import requests
 
@@ -10,7 +10,7 @@ CHUNK_SIZE = 1024 * 1024
 TIMEOUT = (10, 300)
 
 
-def extract_csv(client, industry: str, run_date: date, bucket: str = BUCKET) -> str:
+def extract_csv(client, industry: str, bucket: str = BUCKET) -> str:
     """서울 열린데이터광장 CSV를 받아 raw에 저장하고 data.csv 키를 반환한다.
 
     응답을 임시 파일로 스트리밍해 끝까지 받은 뒤에만 data.csv와 manifest를 쓴다.
@@ -18,7 +18,6 @@ def extract_csv(client, industry: str, run_date: date, bucket: str = BUCKET) -> 
     Args:
         client: S3 클라이언트.
         industry: 업종 영어 키.
-        run_date: 수집(다운로드 실행)일.
         bucket: 버킷 이름.
 
     Returns:
@@ -32,7 +31,7 @@ def extract_csv(client, industry: str, run_date: date, bucket: str = BUCKET) -> 
     if csv_inf_id is None:
         raise ValueError(f"CSV가 없는 업종: {industry}")
     url = CSV_URL.format(csv_inf_id=csv_inf_id)
-    key = raw_key("csv", industry, run_date, "data.csv")
+    key = raw_key(industry, "data.csv")
     with tempfile.TemporaryFile() as tmp:
         try:
             with requests.get(url, stream=True, timeout=TIMEOUT) as resp:
@@ -57,5 +56,5 @@ def extract_csv(client, industry: str, run_date: date, bucket: str = BUCKET) -> 
         "source_url": url,
         "bytes": size,
     }
-    put_manifest(client, "csv", industry, run_date, manifest, bucket)
+    put_manifest(client, industry, manifest, bucket=bucket)
     return key

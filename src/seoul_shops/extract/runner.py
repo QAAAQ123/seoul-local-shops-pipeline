@@ -1,7 +1,7 @@
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date
 
-from seoul_shops.extract.extract_api import extract_api
+from seoul_shops.extract.extract_api import extract_api, extract_history
 from seoul_shops.extract.extract_csv import extract_csv
 from seoul_shops.common.industries import INDUSTRIES
 from seoul_shops.common.storage import BUCKET
@@ -20,7 +20,6 @@ def _run(task: Callable[[str], object], keys: list[str]) -> dict[str, Exception]
 
 def run_csv(
     client,
-    run_date: date,
     industries: list[str] | None = None,
     bucket: str = BUCKET,
 ) -> dict[str, Exception]:
@@ -28,7 +27,6 @@ def run_csv(
 
     Args:
         client: S3 클라이언트.
-        run_date: 수집일.
         industries: 대상 업종. None이면 CSV가 있는 업종 전체.
         bucket: 버킷 이름.
 
@@ -36,24 +34,39 @@ def run_csv(
         실패한 업종 → 예외. 전부 성공하면 빈 dict.
     """
     keys = industries or [k for k, i in INDUSTRIES.items() if i.csv_inf_id]
-    return _run(lambda k: extract_csv(client, k, run_date, bucket), keys)
+    return _run(lambda k: extract_csv(client, k, bucket), keys)
 
 
 def run_api(
     client,
-    run_date: date,
-    since: datetime | None,
-    until: datetime | None,
     industries: list[str] | None = None,
     bucket: str = BUCKET,
 ) -> dict[str, Exception]:
-    """API를 업종별로 받는다.
+    """API /info 초기 적재를 업종별로 받는다.
 
     Args:
         client: S3 클라이언트.
-        run_date: 수집일.
-        since: 데이터갱신시점 하한(이상).
-        until: 데이터갱신시점 상한(미만).
+        industries: 대상 업종. None이면 CSV가 없는 업종 전체.
+        bucket: 버킷 이름.
+
+    Returns:
+        실패한 업종 → 예외. 전부 성공하면 빈 dict.
+    """
+    keys = industries or [k for k, i in INDUSTRIES.items() if not i.csv_inf_id]
+    return _run(lambda k: extract_api(client, k, bucket), keys)
+
+
+def run_history(
+    client,
+    collected_date: date,
+    industries: list[str] | None = None,
+    bucket: str = BUCKET,
+) -> dict[str, Exception]:
+    """API /history로 수집일자 D의 변동분을 업종별로 받는다.
+
+    Args:
+        client: S3 클라이언트.
+        collected_date: 수집일자 D.
         industries: 대상 업종. None이면 20개 전체.
         bucket: 버킷 이름.
 
@@ -61,4 +74,4 @@ def run_api(
         실패한 업종 → 예외. 전부 성공하면 빈 dict.
     """
     keys = industries or list(INDUSTRIES)
-    return _run(lambda k: extract_api(client, k, run_date, since, until, bucket), keys)
+    return _run(lambda k: extract_history(client, k, collected_date, bucket), keys)

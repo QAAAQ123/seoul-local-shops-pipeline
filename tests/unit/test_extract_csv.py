@@ -1,5 +1,4 @@
 import json
-from datetime import date
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -7,10 +6,9 @@ import requests
 
 from seoul_shops.extract.extract_csv import extract_csv
 
-RUN_DATE = date(2026, 12, 12)
 SAMPLE = "관리번호,사업장명\n1,약국".encode("cp949")
-KEY = "businesses/csv/industry=pharmacy/date=2026-12-12/data.csv"
-MANIFEST_KEY = "businesses/csv/industry=pharmacy/date=2026-12-12/_manifest.json"
+KEY = "businesses/initial/industry=pharmacy/data.csv"
+MANIFEST_KEY = "businesses/initial/industry=pharmacy/_manifest.json"
 
 
 class FakeClient:
@@ -37,7 +35,7 @@ def fake_response(
 def test_bytes_stored_unchanged():
     client = FakeClient()
     with patch("requests.get", return_value=fake_response([SAMPLE[:5], SAMPLE[5:]])):
-        key = extract_csv(client, "pharmacy", RUN_DATE)
+        key = extract_csv(client, "pharmacy")
     assert key == KEY
     assert client.objects[KEY] == SAMPLE
     manifest = json.loads(client.objects[MANIFEST_KEY])
@@ -48,7 +46,7 @@ def test_bytes_stored_unchanged():
 
 def test_pet_grooming_raises_value_error():
     with patch("requests.get") as get, pytest.raises(ValueError):
-        extract_csv(FakeClient(), "pet_grooming", RUN_DATE)
+        extract_csv(FakeClient(), "pet_grooming")
     get.assert_not_called()
 
 
@@ -56,7 +54,7 @@ def test_http_error_shows_status_and_writes_nothing():
     client = FakeClient()
     resp = fake_response(status=500)
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
-        extract_csv(client, "pharmacy", RUN_DATE)
+        extract_csv(client, "pharmacy")
     assert "HTTP 500" in str(exc.value)
     assert client.objects == {}
 
@@ -65,7 +63,7 @@ def test_html_response_raises_and_writes_nothing():
     client = FakeClient()
     resp = fake_response(chunks=[b"<html>alert</html>"], content_type="text/html")
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
-        extract_csv(client, "pharmacy", RUN_DATE)
+        extract_csv(client, "pharmacy")
     assert "HTTP 200" in str(exc.value)
     assert "text/html" in str(exc.value)
     assert client.objects == {}
@@ -79,7 +77,7 @@ def test_midway_failure_writes_nothing():
         patch("requests.get", return_value=resp),
         pytest.raises(RuntimeError) as exc,
     ):
-        extract_csv(client, "pharmacy", RUN_DATE)
+        extract_csv(client, "pharmacy")
     assert "CSV 요청 실패" in str(exc.value)
     assert exc.value.__cause__ is None
     assert client.objects == {}
@@ -88,8 +86,8 @@ def test_midway_failure_writes_nothing():
 def test_rerun_overwrites_same_key():
     client = FakeClient()
     with patch("requests.get", return_value=fake_response()):
-        first = extract_csv(client, "pharmacy", RUN_DATE)
+        first = extract_csv(client, "pharmacy")
     with patch("requests.get", return_value=fake_response([b"new"])):
-        second = extract_csv(client, "pharmacy", RUN_DATE)
+        second = extract_csv(client, "pharmacy")
     assert first == second
     assert client.objects[KEY] == b"new"

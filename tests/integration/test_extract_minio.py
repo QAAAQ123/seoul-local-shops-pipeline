@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -7,13 +7,10 @@ import requests
 from botocore.exceptions import EndpointConnectionError
 
 from seoul_shops.common import storage
-from seoul_shops.extract.runner import run_api, run_csv
+from seoul_shops.extract.runner import run_api, run_csv, run_history
 
 TEST_BUCKET = "seoul-shops-raw-extract-test"
-D1 = date(2026, 12, 12)
-D2 = date(2026, 12, 13)
-SINCE = datetime(2026, 12, 11)
-UNTIL = datetime(2026, 12, 12)
+D = date(2026, 12, 12)
 CSV_BYTES = b"\xb0\xa1,\xb3\xaa\n1,2\n"
 
 
@@ -41,8 +38,8 @@ def csv_resp(url, **_):
 
 
 def api_resp(url, **_):
-    """API 응답 mock. pharmacy만 1건, 나머지는 변경 0건."""
-    items = [{"MNG_NO": "1"}] if "/pharmacies/" in url else []
+    """API 응답 mock. pet_grooming만 1건, 나머지는 0건."""
+    items = [{"MNG_NO": "1"}] if "/pet_grooming/" in url else []
     resp = MagicMock(status_code=200, ok=True)
     resp.json.return_value = {
         "response": {
@@ -70,43 +67,32 @@ def keys(client):
     }
 
 
-def run_all(client, run_date):
-    """CSV·API를 전체 업종으로 실행하고 실패 dict를 반환한다."""
+def run_all(client):
+    """초기 적재(CSV 19개 업종, API 동물 미용업)를 실행하고 실패 dict를 반환한다."""
     with patch("requests.get", side_effect=csv_resp):
-        csv_errors = run_csv(client, run_date, bucket=TEST_BUCKET)
+        csv_errors = run_csv(client, bucket=TEST_BUCKET)
     with patch("requests.get", side_effect=api_resp):
-        api_errors = run_api(client, run_date, SINCE, UNTIL, bucket=TEST_BUCKET)
+        api_errors = run_api(client, bucket=TEST_BUCKET)
     return csv_errors, api_errors
 
 
 def test_keys_match_trd(client):
-    assert run_all(client, D1) == ({}, {})
+    assert run_all(client) == ({}, {})
     ks = keys(client)
-    base = "businesses/{}/industry={}/date=2026-12-12/{}"
-    assert base.format("csv", "pharmacy", "data.csv") in ks
-    assert base.format("csv", "pharmacy", "_manifest.json") in ks
-    assert base.format("api", "pharmacy", "data.json") in ks
-    assert base.format("api", "pet_grooming", "data.json") in ks
-    assert base.format("csv", "pet_grooming", "data.csv") not in ks
-    assert len(ks) == (19 + 20) * 2
+    base = "businesses/initial/industry={}/{}"
+    assert base.format("pharmacy", "data.csv") in ks
+    assert base.format("pharmacy", "_manifest.json") in ks
+    assert base.format("pet_grooming", "data.json") in ks
+    assert base.format("pet_grooming", "data.csv") not in ks
+    assert len(ks) == (19 + 1) * 2
 
 
 def test_rerun_same_date_is_idempotent(client):
-    run_all(client, D1)
+    run_all(client)
     first_keys, first = keys(client), snapshot(client)
-    run_all(client, D1)
+    run_all(client)
     assert keys(client) == first_keys
     assert snapshot(client) == first
-
-
-def test_other_date_adds_new_partition(client):
-    run_all(client, D1)
-    before = keys(client)
-    run_all(client, D2)
-    after = keys(client)
-    assert before < after
-    assert len(after) == len(before) * 2
-    assert all("date=2026-12-13" in k for k in after - before)
 
 
 def test_failure_leaves_no_data_for_that_industry(client):
@@ -116,22 +102,36 @@ def test_failure_leaves_no_data_for_that_industry(client):
         return csv_resp(url, **kw)
 
     with patch("requests.get", side_effect=flaky):
-        errors = run_csv(client, D1, bucket=TEST_BUCKET)
+        errors = run_csv(client, bucket=TEST_BUCKET)
     assert list(errors) == ["clinic"]
     ks = keys(client)
     assert not any("industry=clinic/" in k for k in ks)
     assert any("industry=pharmacy/" in k and k.endswith("data.csv") for k in ks)
 
     with patch("requests.get", side_effect=csv_resp):
-        assert run_csv(client, D1, ["clinic"], bucket=TEST_BUCKET) == {}
+        assert run_csv(client, ["clinic"], bucket=TEST_BUCKET) == {}
     assert any("industry=clinic/" in k and k.endswith("data.csv") for k in keys(client))
 
 
-def test_api_zero_changes_writes_empty_array(client):
-    run_all(client, D1)
-    key = "businesses/api/industry=clinic/date=2026-12-12/data.json"
-    body = client.get_object(Bucket=TEST_BUCKET, Key=key)["Body"].read()
-    assert json.loads(body) == []
-    key = "businesses/api/industry=pharmacy/date=2026-12-12/data.json"
-    body = client.get_object(Bucket=TEST_BUCKET, Key=key)["Body"].read()
-    assert json.loads(body) == [{"MNG_NO": "1"}]
+def test_history_keys_and_empty_array(client):
+    with patch("requests.get", side_effect=api_resp):
+        assert run_history(client, D, bucket=TEST_BUCKET) == {}
+    ks = keys(client)
+    base = "businesses/incremental/industry={}/date=2026-12-12/{}"
+    assert base.format("clinic", "_manifest.json") in ks
+    assert len(ks) == 20 * 2
+    body = client.get_object(Bucket=TEST_BUCKET, Key=base.format("clinic", "data.json"))
+    assert json.loads(body["Body"].read()) == []
+    body = client.get_object(
+        Bucket=TEST_BUCKET, Key=base.format("pet_grooming", "data.json")
+    )
+    assert json.loads(body["Body"].read()) == [{"MNG_NO": "1"}]
+
+
+def test_history_rerun_same_date_is_idempotent(client):
+    with patch("requests.get", side_effect=api_resp):
+        run_history(client, D, bucket=TEST_BUCKET)
+        first_keys, first = keys(client), snapshot(client)
+        run_history(client, D, bucket=TEST_BUCKET)
+    assert keys(client) == first_keys
+    assert snapshot(client) == first

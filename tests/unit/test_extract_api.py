@@ -1,16 +1,20 @@
 import json
-from datetime import date, datetime
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 
-from seoul_shops.extract.extract_api import extract_api
+from seoul_shops.extract.extract_api import extract_api, extract_history
 
-RUN_DATE = date(2026, 12, 12)
 SECRET = "SECRET-KEY-123"
-KEY = "businesses/api/industry=pharmacy/date=2026-12-12/data.json"
-MANIFEST_KEY = "businesses/api/industry=pharmacy/date=2026-12-12/_manifest.json"
+KEY = "businesses/initial/industry=pharmacy/data.json"
+MANIFEST_KEY = "businesses/initial/industry=pharmacy/_manifest.json"
+D = date(2026, 12, 12)
+HISTORY_KEY = "businesses/incremental/industry=pharmacy/date=2026-12-12/data.json"
+HISTORY_MANIFEST_KEY = (
+    "businesses/incremental/industry=pharmacy/date=2026-12-12/_manifest.json"
+)
 
 
 class FakeClient:
@@ -54,7 +58,7 @@ def test_pages_merged_into_one_array():
         page(250, [{"MNG_NO": str(i)} for i in range(200, 250)]),
     ]
     with patch("requests.get", side_effect=pages) as get:
-        key = extract_api(client, "pharmacy", RUN_DATE)
+        key = extract_api(client, "pharmacy")
     assert key == KEY
     assert get.call_count == 3
     assert [c.kwargs["params"]["pageNo"] for c in get.call_args_list] == [1, 2, 3]
@@ -68,7 +72,7 @@ def test_pages_merged_into_one_array():
 def test_zero_rows_stores_empty_array():
     client = FakeClient()
     with patch("requests.get", return_value=page(0, None)) as get:
-        extract_api(client, "pharmacy", RUN_DATE)
+        extract_api(client, "pharmacy")
     assert get.call_count == 1
     assert json.loads(client.objects[KEY]) == []
 
@@ -76,44 +80,55 @@ def test_zero_rows_stores_empty_array():
 def test_single_item_dict_becomes_list_and_korean_kept():
     client = FakeClient()
     with patch("requests.get", return_value=page(1, {"BPLC_NM": "약국"})):
-        extract_api(client, "pharmacy", RUN_DATE)
+        extract_api(client, "pharmacy")
     assert "약국" in client.objects[KEY].decode("utf-8")
     assert json.loads(client.objects[KEY]) == [{"BPLC_NM": "약국"}]
 
 
-def test_since_until_become_cond_params():
+def test_info_queries_seoul_all_without_date_condition():
     with patch("requests.get", return_value=page(0, None)) as get:
-        extract_api(
-            FakeClient(),
-            "pharmacy",
-            RUN_DATE,
-            since=datetime(2026, 12, 11),
-            until=datetime(2026, 12, 12, 1, 2, 3),
-        )
+        extract_api(FakeClient(), "pharmacy")
     params = get.call_args.kwargs["params"]
     assert params["cond[OPN_ATMY_GRP_CD::EQ]"] == "6110000_ALL"
-    assert params["cond[DAT_UPDT_PNT::GTE]"] == "20261211000000"
-    assert params["cond[DAT_UPDT_PNT::LT]"] == "20261212010203"
+    assert not any("DAT_UPDT_PNT" in k or "BASE_DATE" in k for k in params)
     assert params["numOfRows"] == 100
     assert params["returnType"] == "json"
     assert get.call_args.kwargs["timeout"]
     assert get.call_args.args[0].endswith("/1741000/pharmacies/info")
 
 
-def test_no_dates_means_no_date_condition():
-    with patch("requests.get", return_value=page(0, None)) as get:
-        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+def test_history_queries_collected_date_and_stores_incremental_key():
+    client = FakeClient()
+    with patch("requests.get", return_value=page(1, [{"MNG_NO": "1"}])) as get:
+        key = extract_history(client, "pharmacy", D)
     params = get.call_args.kwargs["params"]
-    assert not any("DAT_UPDT_PNT" in k for k in params)
+    assert params["cond[BASE_DATE::EQ]"] == "20261213"
+    assert params["cond[OPN_ATMY_GRP_CD::EQ]"] == "6110000_ALL"
+    assert params["cond[DAT_UPDT_PNT::GTE]"] == "20261212000000"
+    assert params["cond[DAT_UPDT_PNT::LT]"] == "20261213000000"
+    assert get.call_args.args[0].endswith("/1741000/pharmacies/history")
+    assert key == HISTORY_KEY
+    assert json.loads(client.objects[HISTORY_KEY]) == [{"MNG_NO": "1"}]
+    manifest = json.loads(client.objects[HISTORY_MANIFEST_KEY])
+    assert manifest["conditions"]["BASE_DATE::EQ"] == "20261213"
+    assert manifest["source_url"].endswith("/pharmacies/history")
+    assert all(SECRET.encode() not in v for v in client.objects.values())
+
+
+def test_history_zero_rows_stores_empty_array():
+    client = FakeClient()
+    with patch("requests.get", return_value=page(0, None)):
+        extract_history(client, "pharmacy", D)
+    assert json.loads(client.objects[HISTORY_KEY]) == []
 
 
 def test_secret_not_in_stored_objects():
     client = FakeClient()
     with patch("requests.get", return_value=page(1, [{"a": 1}])):
-        extract_api(client, "pharmacy", RUN_DATE, since=datetime(2026, 12, 11))
+        extract_api(client, "pharmacy")
     assert all(SECRET.encode() not in v for v in client.objects.values())
     manifest = json.loads(client.objects[MANIFEST_KEY])
-    assert manifest["conditions"]["since"]
+    assert manifest["conditions"] == {"OPN_ATMY_GRP_CD::EQ": "6110000_ALL"}
     assert manifest["source_url"].endswith("/pharmacies/info")
 
 
@@ -124,7 +139,7 @@ def test_midway_failure_writes_nothing():
         patch("requests.get", side_effect=[first, requests.ConnectionError("끊김")]),
         pytest.raises(RuntimeError),
     ):
-        extract_api(client, "pharmacy", RUN_DATE)
+        extract_api(client, "pharmacy")
     assert client.objects == {}
 
 
@@ -132,7 +147,7 @@ def test_non_json_response_raises_with_http_status_without_secret():
     err = requests.JSONDecodeError("Expecting value", f"<xml>{SECRET}</xml>", 0)
     resp = response(err, status=500)
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
-        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+        extract_api(FakeClient(), "pharmacy")
     assert "응답 형식 오류" in str(exc.value)
     assert "HTTP 500" in str(exc.value)
     assert SECRET not in str(exc.value)
@@ -154,7 +169,7 @@ def test_gateway_error_shows_http_status_and_code():
         patch("requests.get", return_value=response(gateway, status=403)),
         pytest.raises(RuntimeError) as exc,
     ):
-        extract_api(client, "pharmacy", RUN_DATE)
+        extract_api(client, "pharmacy")
     msg = str(exc.value)
     assert "HTTP 403" in msg
     assert "resultCode=30" in msg
@@ -168,7 +183,7 @@ def test_api_error_code_raises_without_secret():
         patch("requests.get", return_value=page(0, None, code="30")),
         pytest.raises(RuntimeError) as exc,
     ):
-        extract_api(client, "pharmacy", RUN_DATE)
+        extract_api(client, "pharmacy")
     assert SECRET not in str(exc.value)
     assert client.objects == {}
 
@@ -178,7 +193,7 @@ def test_api_error_code_message_and_description():
         patch("requests.get", return_value=page(0, None, code="22")),
         pytest.raises(RuntimeError) as exc,
     ):
-        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+        extract_api(FakeClient(), "pharmacy")
     msg = str(exc.value)
     assert "HTTP 200" in msg
     assert "resultCode=22" in msg
@@ -191,22 +206,22 @@ def test_unknown_api_error_code_still_raises():
         patch("requests.get", return_value=page(0, None, code="99")),
         pytest.raises(RuntimeError) as exc,
     ):
-        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+        extract_api(FakeClient(), "pharmacy")
     assert "resultCode=99" in str(exc.value)
 
 
 def test_missing_api_key_raises(monkeypatch):
     monkeypatch.delenv("DATA_GO_KR_API_KEY")
     with patch("requests.get") as get, pytest.raises(RuntimeError):
-        extract_api(FakeClient(), "pharmacy", RUN_DATE)
+        extract_api(FakeClient(), "pharmacy")
     get.assert_not_called()
 
 
 def test_rerun_overwrites_same_key():
     client = FakeClient()
     with patch("requests.get", return_value=page(1, [{"a": 1}])):
-        first = extract_api(client, "pharmacy", RUN_DATE)
+        first = extract_api(client, "pharmacy")
     with patch("requests.get", return_value=page(1, [{"a": 2}])):
-        second = extract_api(client, "pharmacy", RUN_DATE)
+        second = extract_api(client, "pharmacy")
     assert first == second
     assert json.loads(client.objects[KEY]) == [{"a": 2}]

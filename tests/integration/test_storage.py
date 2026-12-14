@@ -1,5 +1,4 @@
 import json
-from datetime import date
 
 import pytest
 from botocore.exceptions import EndpointConnectionError
@@ -32,9 +31,7 @@ def test_put_raw(client):
 
 def test_put_manifest(client):
     manifest = {"url": "http://x", "시각": "2026-12-12"}
-    storage.put_manifest(
-        client, "csv", "pharmacy", date(2026, 12, 12), manifest, bucket=TEST_BUCKET
-    )
-    key = "businesses/csv/industry=pharmacy/date=2026-12-12/_manifest.json"
+    storage.put_manifest(client, "pharmacy", manifest, bucket=TEST_BUCKET)
+    key = "businesses/initial/industry=pharmacy/_manifest.json"
     body = client.get_object(Bucket=TEST_BUCKET, Key=key)["Body"].read()
     assert json.loads(body.decode("utf-8")) == manifest

@@ -25,19 +25,21 @@ def get_client() -> BaseClient:
     )
 
 
-def raw_key(source: str, industry: str, run_date: date, name: str) -> str:
-    """raw 객체 키를 만든다.
+def raw_key(industry: str, name: str, collected_date: date | None = None) -> str:
+    """raw 객체 키를 만든다. 수집일자가 없으면 초기 적재, 있으면 증분 키다.
 
     Args:
-        source: 원천 ("csv" 또는 "api").
         industry: 업종 영어 키.
-        run_date: 수집(다운로드 실행)일.
         name: 객체 이름 (예: "data.csv").
+        collected_date: 증분의 수집일자 D. None이면 초기 적재.
 
     Returns:
-        "businesses/{source}/industry={industry}/date=YYYY-MM-DD/{name}".
+        "businesses/initial/industry={industry}/{name}" 또는
+        "businesses/incremental/industry={industry}/date=YYYY-MM-DD/{name}".
     """
-    return f"businesses/{source}/industry={industry}/date={run_date:%Y-%m-%d}/{name}"
+    if collected_date is None:
+        return f"businesses/initial/industry={industry}/{name}"
+    return f"businesses/incremental/industry={industry}/date={collected_date:%Y-%m-%d}/{name}"
 
 
 def put_raw(
@@ -56,21 +58,19 @@ def put_raw(
 
 def put_manifest(
     client: BaseClient,
-    source: str,
     industry: str,
-    run_date: date,
     manifest: dict,
+    collected_date: date | None = None,
     bucket: str = BUCKET,
 ) -> None:
     """키 폴더 안에 `_manifest.json`을 UTF-8 JSON으로 쓴다.
 
     Args:
         client: S3 클라이언트.
-        source: 원천 ("csv" 또는 "api").
         industry: 업종 영어 키.
-        run_date: 수집일.
         manifest: 수집 메타데이터.
+        collected_date: 증분의 수집일자 D. None이면 초기 적재.
         bucket: 버킷 이름.
     """
     body = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
-    put_raw(client, raw_key(source, industry, run_date, "_manifest.json"), body, bucket)
+    put_raw(client, raw_key(industry, "_manifest.json", collected_date), body, bucket)

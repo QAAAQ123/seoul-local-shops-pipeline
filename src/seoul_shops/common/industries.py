@@ -19,7 +19,7 @@ class Industry:
 CSV_URL = (
     "https://datafile.seoul.go.kr/bigfile/iot/sheet/csv/download.do?infId={csv_inf_id}"
 )
-API_URL = "https://apis.data.go.kr/1741000/{api_path}/info"
+API_URL = "https://apis.data.go.kr/1741000/{api_path}/{endpoint}"
 
 INDUSTRIES: dict[str, Industry] = {
     i.key: i
