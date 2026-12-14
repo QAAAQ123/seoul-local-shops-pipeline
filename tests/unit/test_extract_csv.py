@@ -40,8 +40,18 @@ def test_bytes_stored_unchanged():
     assert client.objects[KEY] == SAMPLE
     manifest = json.loads(client.objects[MANIFEST_KEY])
     assert manifest["bytes"] == len(SAMPLE)
+    assert manifest["row_count"] == 1
     assert "OA-16484" in manifest["source_url"]
     assert manifest["downloaded_at"]
+
+
+def test_row_count_uses_csv_parser():
+    body = '관리번호,사업장명\n1,"약\n국"\n2,b\n'.encode("cp949")
+    client = FakeClient()
+    with patch("requests.get", return_value=fake_response([body])):
+        extract_csv(client, "pharmacy")
+    assert json.loads(client.objects[MANIFEST_KEY])["row_count"] == 2
+    assert client.objects[KEY] == body
 
 
 def test_pet_grooming_raises_value_error():

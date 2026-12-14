@@ -50,7 +50,7 @@
 - 객체 (키 폴더 안)
 	- CSV: `data.csv`. 원본 그대로
 	- API: `data.json`. 날짜·업종별 하나. 여러 페이지는 하나로 합치고, 변경 0건인 날은 빈 JSON
-	- 수집 메타데이터: `_manifest.json`. 다운로드 시각, 원본 URL, 요청 조건. 읽을 때는 `data.*`만 지정한다
+	- 수집 메타데이터: `_manifest.json`. 다운로드 시각, 원본 URL, 용량(`bytes`), 행 수(`row_count`), 요청 조건(API). 읽을 때는 `data.*`만 지정한다
 	- 예: `seoul-shops-raw/businesses/initial/industry=pharmacy/data.csv`, `seoul-shops-raw/businesses/incremental/industry=pharmacy/date=2026-12-12/data.json`
 - 재실행: 실패한 업종만 다시 쓴다
 	- 초기 적재: 같은 업종은 같은 키에 덮어쓴다

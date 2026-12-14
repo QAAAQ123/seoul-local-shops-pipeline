@@ -1,5 +1,8 @@
+import csv
+import io
 import tempfile
 from datetime import UTC, datetime
+from typing import IO
 
 import requests
 
@@ -49,12 +52,30 @@ def extract_csv(client, industry: str, bucket: str = BUCKET) -> str:
                 f"CSV 요청 실패: {industry} ({type(e).__name__})"
             ) from None
         size = tmp.tell()
+        row_count = _count_rows(tmp)
         tmp.seek(0)
         put_raw(client, key, tmp, bucket)
     manifest = {
         "downloaded_at": datetime.now(UTC).isoformat(),
         "source_url": url,
         "bytes": size,
+        "row_count": row_count,
     }
     put_manifest(client, industry, manifest, bucket=bucket)
     return key
+
+
+def _count_rows(file: IO[bytes]) -> int:
+    """CP949 CSV의 헤더를 뺀 행 수를 CSV 파서로 센다. 셀 안 줄바꿈은 한 행으로 친다.
+
+    Args:
+        file: 처음부터 읽을 바이너리 파일 객체.
+
+    Returns:
+        헤더를 뺀 행 수.
+    """
+    file.seek(0)
+    text = io.TextIOWrapper(file, encoding="cp949", errors="replace", newline="")
+    count = sum(1 for row in csv.reader(text) if row) - 1
+    text.detach()
+    return max(count, 0)

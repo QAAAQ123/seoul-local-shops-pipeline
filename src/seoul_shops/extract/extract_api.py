@@ -131,12 +131,14 @@ def _extract(
         rows += items if isinstance(items, list) else [items]
 
     key = raw_key(industry, "data.json", collected_date)
-    put_raw(client, key, json.dumps(rows, ensure_ascii=False).encode("utf-8"), bucket)
+    body = json.dumps(rows, ensure_ascii=False).encode("utf-8")
+    put_raw(client, key, body, bucket)
     manifest = {
         "downloaded_at": datetime.now(UTC).isoformat(),
         "source_url": url,
+        "bytes": len(body),
+        "row_count": total,
         "conditions": conditions,
-        "total_count": total,
         "pages": pages,
     }
     put_manifest(client, industry, manifest, collected_date, bucket)

@@ -65,7 +65,8 @@ def test_pages_merged_into_one_array():
     rows = json.loads(client.objects[KEY])
     assert [r["MNG_NO"] for r in rows] == [str(i) for i in range(250)]
     manifest = json.loads(client.objects[MANIFEST_KEY])
-    assert manifest["total_count"] == 250
+    assert manifest["row_count"] == 250
+    assert manifest["bytes"] == len(client.objects[KEY])
     assert manifest["pages"] == 3
 
 
