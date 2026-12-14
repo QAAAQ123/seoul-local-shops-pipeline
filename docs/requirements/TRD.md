@@ -32,16 +32,40 @@
 |---|---|---|---|
 | 초기 적재 | 서울 열린데이터광장 CSV | 1회 | 파일 다운로드 |
 | 초기 적재 (동물미용업) | 공공데이터포털 API | 1회 | CSV 없음 → `/info` 서울 전체 조회 |
-| 변동분 | 공공데이터포털 API | 매일 | 수집일자 하루의 데이터갱신시점 범위 조회 |
-| 백필·복구 | 같은 API의 이력조회 | 필요 시 | 기준일자 + 데이터갱신시점 범위, 서울 전체(`6110000_ALL`) 조회 |
+| 변동분 | 공공데이터포털 API 이력조회(`/history`) | 매일 | 수집일자 D: 기준일자 D+1 + 데이터갱신시점 [D, D+1), 서울 전체(`6110000_ALL`) 조회 |
+| 백필·복구 | 같은 `/history` | 필요 시 | 변동분과 같은 조회를 과거 수집일자에 실행 |
 
-- 초기 적재 이후는 업종별 CSV 최대 데이터갱신일자부터 API(`DAT_UPDT_PNT::GTE`)로 받는다
-- 수집일자 D의 변동분은 D+1 이후 조회 (실제 요청 시 조회 전날 밤 변경까지 반영)
+- 초기 적재 이후 변동분은 `/history`로만 받는다. `/info`는 동물미용업 초기 적재에만 쓴다
+- 수집일자 D의 변동분은 D+1 이후 조회 (D+1 조회에 D의 변경이 모두 반영됨, 2026-12-14 실측)
+- API 응답 코드: 정상은 `resultCode` `"0"`으로 공통 응답 코드(두 자리, 예: `"30"`)와 형식이 다르다. 게이트웨이 오류는 HTTP 4xx와 `cmmMsgHeader.returnReasonCode`로 온다 (2026-12-13 실측)
 - 호출 수
 	- 일간: 업종당 서울 하루 변경 100건마다 1회 (최소 1회). 2026-11-23 ~ 12-06 실측 최대는 일반음식점 254건(3회), 나머지 업종 76건 이하(1회) → 20개 업종 하루 약 22회
 	- 백필(이력조회): 업종당 약 340~1,000회 → 일일 한도(500회)를 넘어 며칠에 나눠 실행
 
-### 5.2 품질 체크
+### 5.2 raw 저장 구조
+- 저장소: S3 (로컬 개발은 MinIO, `docker-compose.dev.yaml`), 버킷 `seoul-shops-raw` (CSV·API 공용)
+- 키 (파티션 표기 `이름=값`)
+	- 초기 적재: `businesses/initial/industry={업종 영어}/`. CSV·API 구분 없음. 다운로드 시각은 `_manifest.json`에 남는다
+	- 변동분·백필: `businesses/incremental/industry={업종 영어}/date=YYYY-MM-DD/`. `date`는 (데이터 포털의)수집일자 D
+- 객체 (키 폴더 안)
+	- CSV: `data.csv`. 원본 그대로
+	- API: `data.json`. 날짜·업종별 하나. 여러 페이지는 하나로 합치고, 변경 0건인 날은 빈 JSON
+	- 수집 메타데이터: `_manifest.json`. 다운로드 시각, 원본 URL, 용량(`bytes`), 행 수(`row_count`), 요청 조건(API). 읽을 때는 `data.*`만 지정한다
+	- 예: `seoul-shops-raw/businesses/initial/industry=pharmacy/data.csv`, `seoul-shops-raw/businesses/incremental/industry=pharmacy/date=2026-12-12/data.json`
+- 재실행: 실패한 업종만 다시 쓴다
+	- 초기 적재: 같은 업종은 같은 키에 덮어쓴다
+	- 변동분·백필: 같은 수집일자는 언제 재실행해도 같은 키에 덮어쓴다
+- 인코딩: 변환 없이 원본 바이트 저장
+- 업종 (20개)
+	- 약국(pharmacy), 의원(clinic), 안경업(optical_shop), 동물미용업(pet_grooming), 동물병원(animal_hospital)
+	- 노래연습장업(karaoke_room), 인터넷컴퓨터게임시설제공업(pc_bang), 숙박업(lodging), 미용업(beauty_salon), 이용업(barber_shop)
+	- 세탁업(laundry), 당구장업(billiard_hall), 체력단련장업(fitness_center), 체육도장업(martial_arts_dojo), 목욕장업(public_bath)
+	- 제과점영업(bakery), 일반음식점(general_restaurant), 휴게음식점(rest_cafe), 단란주점영업(singing_bar), 유흥주점영업(entertainment_bar)
+- 제외
+	- 동물미용업: CSV가 없어 CSV 적재 대상에서 제외
+	- 일반음식점(신)·휴게음식점(신): 모든 적재에서 제외
+
+### 5.3 품질 체크
 - 관리번호 중복
 - 폐업·말소 행의 폐업일자 채움 비율
 - 좌표·지번주소 결측 비율, 서울 범위 밖 위경도

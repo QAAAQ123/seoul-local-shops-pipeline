@@ -25,7 +25,7 @@ flowchart LR
     end
 
     subgraph S3["S3"]
-        RAW["Raw<br/>(형식 미정)"]
+        RAW["Raw<br/>CSV·JSON 원본"]
         DM["DM · Parquet"]
     end
 
@@ -59,6 +59,8 @@ flowchart LR
 ## 2. 디렉토리 구조
 ```
 src/seoul_shops/      # 수집·적재 로직 (Python 패키지)
+  common/             # 업종 매핑, 객체 저장소 접근, 공공데이터포털 응답 코드
+  extract/            # CSV·API 수집, 업종별 실행
 dags/                 # Airflow DAG
 dbt/                  # dbt 프로젝트 (models, tests, macros)
 site/                 # 정적 조회 사이트 (AD-12 결정 후)

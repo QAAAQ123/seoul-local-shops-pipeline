@@ -3,8 +3,16 @@ name = "seoul-local-shops-pipeline"
 version = "0.1.0"
 requires-python = ">=3.11.16"
 dependencies = [
+    "boto3>=1.44.23",
     "requests>=2.34.2",
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/seoul_shops"]
 
 [dependency-groups]
 dev = [
@@ -24,4 +32,10 @@ select = ["E", "W"]
 ignore = ["E114", "E115", "E116", "E261", "E262", "E265", "E266", "E501"]
 
 [tool.pytest.ini_options]
+addopts = "--import-mode=importlib"  # unit·integration의 같은 파일명 허용
 testpaths = ["tests"]  # scripts/test_execute.py 제외
+markers = [  # tests/ 하위 디렉터리 이름으로 자동 지정 (tests/conftest.py)
+    "unit: 단위 테스트",
+    "integration: 통합 테스트",
+    "e2e: end-to-end 테스트",
+]

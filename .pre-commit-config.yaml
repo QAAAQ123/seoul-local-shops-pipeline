@@ -7,3 +7,11 @@ repos:
         types_or: [python, pyi]  # 노트북 제외
       - id: ruff-format
         types_or: [python, pyi]
+  - repo: local
+    hooks:
+      - id: no-while-true
+        name: while True 금지
+        language: pygrep
+        entry: '^\s*while\s+(True|1)\s*:'
+        types: [python]  # 노트북 제외
+        exclude: ^scripts/  # 하네스 스크립트 제외
