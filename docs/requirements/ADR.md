@@ -15,7 +15,7 @@
 | AD-2  | 저장 구조   | 레이크(S3) + DW. raw는 S3 파일 (3장) | raw 보존(재처리)                                    | DW 비용이 예산 초과                 |
 | AD-3  | 변환 방식   | ELT (dbt)            | 정제·이력·지표를 SQL로 관리                             | –                            |
 | AD-4  | 오케스트레이터 | Airflow (EC2)        | 업종별 반복, 백필, 날짜별 재실행                            | EC2 자원 부족 시 상향               |
-| AD-5  | DW      | (미정) 후보: PostgreSQL, DuckDB, ClickHouse (3장) | – | – |
+| AD-5  | DW      | DuckDB (EBS에 파일 저장) | 서버 없음, S3 읽기·Parquet 쓰기 기본 지원, dbt 모델의 PK·UNIQUE·FK 강제 (2026-12-18 확인) | 여러 프로세스의 동시 쓰기 필요 |
 | AD-6  | DM      | S3의 Parquet          | 하루 한 번 통째로 읽기만 함. 사이트가 DW와 무관해짐                | 실시간 조회 사용자(동적 BI, API) 발생    |
 | AD-7  | 조회      | 정적 사이트 (Vercel)      | 하루 한 번 빌드로 충분, 조회 서버 불필요                       | 임의 탐색·로그인 필요, DM이 브라우저에 너무 큼 |
 | AD-8  | 실행 환경   | EC2 1대, 배치 시간에만 켬    | 항상 켤 대상 없음, 비용                                 | 항상 켜야 하는 서버 발생               |
@@ -46,19 +46,3 @@
 - 결정: S3 파일, Iceberg 미도입 (2026-12-13)
 	- 원천을 인코딩 변환 없이 받은 그대로 저장한다. Iceberg는 스키마를 정해 변환해야 한다.
 	- raw는 추가 적재와 재실행 덮어쓰기만 하고, 테이블 기능(이력·스키마 관리)은 DW가 맡는다.
-
-### AD-5 DW: PostgreSQL vs DuckDB vs ClickHouse
-- 배경: 기존 계획은 ClickHouse였지만, 근거(열 지향, 추가 비용 없음)를 다른 무료 선택지와 비교하지 않았다.
-- 규모: 20개 업종 서울 전체 994,672행 (API `totalCount` 합계, 2026-12-11 조회, [노트북 8](../../notebooks/8_api_seoul_row_count.ipynb)), 일간 변동분 하루 수백 건 (TRD 5.1)
-- 후보 (dbt 어댑터, 2026-12-11 PyPI)
-	- PostgreSQL: 행 지향, `dbt-postgres` 1.11.0, dbt Labs
-	- DuckDB: 열 지향·내장형, `dbt-duckdb` 1.11.1, DuckDB 조직 저장소
-	- ClickHouse: 열 지향·서버형, `dbt-clickhouse` 1.10.4, ClickHouse Inc.
-- 비교 항목
-	- 같은 변환 쿼리의 실행 시간
-	- 메모리 사용량: EC2 t4g.large 8GiB 안에서 동작하는지 (AD-8)
-	- 운영 부담: 서버 실행 여부, 설정 (AD-8)
-	- dbt 어댑터의 필요 기능 지원 (AD-3)
-	- raw 읽기: S3의 CSV·JSON 원본 (AD-2)
-- 방법: 같은 데이터와 같은 변환 쿼리를 세 DB에서 실행해 비교 항목을 기록한다.
-- 판단 기준·결과·결정: (미정)
