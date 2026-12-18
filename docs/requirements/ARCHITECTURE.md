@@ -19,7 +19,7 @@ flowchart LR
         BOOT["부팅 및 서비스 시작"]
         AF["Airflow"]
         PG["PostgreSQL<br/>Airflow 메타데이터"]
-        CH["DW<br/>(미정)"]
+        CH["DW<br/>DuckDB"]
         EBS["EBS<br/>영속 저장소"]
         BUILD["정적 사이트 빌드"]
     end

@@ -16,7 +16,7 @@
 - 테스트는 `tests/unit·integration·e2e/` 디렉터리로 마커가 붙는다. `uv run pytest -m unit`으로 골라 실행. integration은 MinIO(`docker-compose.dev.yaml`)가 필요하다.
 
 ## 기술 스택
-- Python 3.11 (uv), Airflow, dbt, docker, AWS (S3·EC2), Vercel
+- Python 3.11 (uv), Airflow, dbt, DuckDB, docker, AWS (S3·EC2), Vercel
 
 ## 규칙
 - 데이터 모델링·스키마·아키텍처 핵심 결정은 사용자가 직접 설계한다. 요청 없이 답이나 추천을 먼저 쓰지 않는다.
