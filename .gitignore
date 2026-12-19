@@ -229,3 +229,5 @@ __marimo__/
 phases/**/phase*-output.json
 phases/**/step*-output.json
 todo.md
+*.duckdb
+dbt/.user.yml
