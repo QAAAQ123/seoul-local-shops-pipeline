@@ -1,0 +1,24 @@
+sources:
+  - name: raw
+    tables:
+      - name: initial_csv
+        config:
+          meta:
+            external_location: >-
+              read_csv('s3://seoul-shops-raw/businesses/initial/industry=*/data.csv',
+              encoding = 'cp949', all_varchar = true, hive_partitioning = true,
+              union_by_name = true, ignore_errors = true)
+
+      - name: initial_api
+        config:
+          meta:
+            external_location: >-
+              read_json('s3://seoul-shops-raw/businesses/initial/industry=*/data.json',
+              hive_partitioning = true)
+
+      - name: incremental_api
+        config:
+          meta:
+            external_location: >-
+              read_json('s3://seoul-shops-raw/businesses/incremental/industry=*/date=*/data.json',
+              hive_partitioning = true, union_by_name = true)
