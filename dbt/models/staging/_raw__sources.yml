@@ -19,6 +19,14 @@ sources:
       - name: incremental_api
         config:
           meta:
+            formatter: template  # 기본값(str.format)은 columns의 { }를 자리표시자로 읽는다
             external_location: >-
               read_json('s3://seoul-shops-raw/businesses/incremental/industry=*/date=*/data.json',
-              hive_partitioning = true, union_by_name = true)
+              hive_partitioning = true, union_by_name = true,
+              columns = {
+                OPN_ATMY_GRP_CD: 'VARCHAR', MNG_NO: 'VARCHAR', LCPMT_YMD: 'VARCHAR', BPLC_NM: 'VARCHAR',
+                SALS_STTS_CD: 'VARCHAR', SALS_STTS_NM: 'VARCHAR', DTL_SALS_STTS_CD: 'VARCHAR', DTL_SALS_STTS_NM: 'VARCHAR',
+                LCPMT_RTRCN_YMD: 'VARCHAR', CLSBIZ_YMD: 'VARCHAR', TCBIZ_BGNG_YMD: 'VARCHAR', TCBIZ_END_YMD: 'VARCHAR',
+                ROBIZ_YMD: 'VARCHAR', BZSTAT_SE_NM: 'VARCHAR', LOTNO_ADDR: 'VARCHAR', ROAD_NM_ADDR: 'VARCHAR',
+                CRD_INFO_X: 'VARCHAR', CRD_INFO_Y: 'VARCHAR', LAST_MDFCN_PNT: 'VARCHAR', DAT_UPDT_PNT: 'VARCHAR'
+              })
