@@ -6,6 +6,7 @@
 - 요구사항: `docs/requirements/` (PRD·TRD·ARCHITECTURE·ADR)
 - 데이터 조사: `docs/profiling/`, 근거 노트북 `notebooks/`
 - API 키: `.env` (형식: `.env.example`)
+- 진행 순서·남은 결정: `todo.md` (git 제외)
 
 ## 개발 프로세스
 - CRITICAL: 새 기능 구현 시 반드시 테스트를 먼저 작성하고, 테스트가 통과하는 구현을 작성할 것 (TDD)
@@ -17,6 +18,7 @@
 
 ## 기술 스택
 - Python 3.11 (uv), Airflow, dbt, DuckDB, docker, AWS (S3·EC2), Vercel
+- 변환: ELT. raw를 DuckDB로 읽어 dbt에서 변환한다(좌표계 변환은 `ST_Transform`). 지오코딩(SGIS)만 dbt staging 뒤 Python에서 하고, 결과 테이블을 dbt가 source로 읽는다.
 
 ## 규칙
 - 데이터 모델링·스키마·아키텍처 핵심 결정은 사용자가 직접 설계한다. 요청 없이 답이나 추천을 먼저 쓰지 않는다.
