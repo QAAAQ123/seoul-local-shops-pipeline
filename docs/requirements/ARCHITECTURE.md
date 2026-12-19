@@ -9,6 +9,7 @@ flowchart LR
     subgraph SRC["원천"]
         CSV["서울 열린데이터광장<br/>인허가 CSV"]
         API["공공데이터포털<br/>인허가 API"]
+        GEO["SGIS<br/>지오코딩 API"]
     end
 
     EB["EventBridge Scheduler<br/>EC2 시작"]
@@ -19,6 +20,7 @@ flowchart LR
         BOOT["부팅 및 서비스 시작"]
         AF["Airflow"]
         PG["PostgreSQL<br/>Airflow 메타데이터"]
+        TR["Python<br/>지오코딩"]
         CH["DW<br/>DuckDB"]
         EBS["EBS<br/>영속 저장소"]
         BUILD["정적 사이트 빌드"]
@@ -44,6 +46,8 @@ flowchart LR
     AF <--> PG
     AF --> RAW
     RAW --> CH
+    GEO --> TR
+    CH <--> TR
     CH <--> EBS
     CH --> DM
     DM --> BUILD
@@ -54,6 +58,7 @@ flowchart LR
     USER --> VC
 ```
 - Airflow가 수집부터 배포까지 실행하고, 마지막 작업에서 EC2를 끈다.
+- DuckDB가 raw를 읽고 dbt가 변환한다(좌표계 변환 포함). Python은 dbt staging에서 좌표 없는 주소를 읽어 지오코딩하고, 결과를 DuckDB에 저장한다 (AD-3).
 - Vercel은 빌드 결과물만 받으므로 AWS는 외부에 아무것도 열지 않는다.
 
 ## 2. 디렉토리 구조
