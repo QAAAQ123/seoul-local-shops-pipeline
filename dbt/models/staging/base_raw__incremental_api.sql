@@ -18,8 +18,8 @@ select
     nullif(trim(BZSTAT_SE_NM), '')                as business_type_name,
     nullif(trim(LOTNO_ADDR), '')                  as lot_number_address,
     nullif(trim(ROAD_NM_ADDR), '')                as road_name_address,
-    nullif(trim(CRD_INFO_X), '')::double          as x,
-    nullif(trim(CRD_INFO_Y), '')::double          as y,
+    nullif(trim(CRD_INFO_X), '')::double          as epsg_5174_x,
+    nullif(trim(CRD_INFO_Y), '')::double          as epsg_5174_y,
     nullif(trim(LAST_MDFCN_PNT), '')::timestamp   as last_modified_at,
     nullif(trim(DAT_UPDT_PNT), '')::timestamp     as data_updated_at
 from {{ source('raw', 'incremental_api') }}

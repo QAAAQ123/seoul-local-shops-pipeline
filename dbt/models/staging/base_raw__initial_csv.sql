@@ -21,8 +21,8 @@ select
     nullif(trim("업태구분명"), '')                 as business_type_name,
     nullif(trim("지번주소"), '')                   as lot_number_address,
     nullif(trim("도로명주소"), '')                 as road_name_address,
-    nullif(trim("좌표정보(X)"), '')::double        as x,
-    nullif(trim("좌표정보(Y)"), '')::double        as y,
+    nullif(trim("좌표정보(X)"), '')::double        as epsg_5174_x,
+    nullif(trim("좌표정보(Y)"), '')::double        as epsg_5174_y,
     nullif(trim("최종수정일자"), '')::timestamp    as last_modified_at,
     nullif(trim("데이터갱신일자"), '')::timestamp  as data_updated_at
 from {{ source('raw', 'initial_csv') }}

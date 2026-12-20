@@ -18,8 +18,8 @@ select
     null::varchar                             as business_type_name,  -- 동물미용업 API에 없음
     nullif(LOTNO_ADDR, '')                    as lot_number_address,
     nullif(ROAD_NM_ADDR, '')                  as road_name_address,
-    nullif(CRD_INFO_X, '')::double            as x,
-    nullif(CRD_INFO_Y, '')::double            as y,
+    nullif(CRD_INFO_X, '')::double            as epsg_5174_x,
+    nullif(CRD_INFO_Y, '')::double            as epsg_5174_y,
     LAST_MDFCN_PNT::timestamp                 as last_modified_at,
     DAT_UPDT_PNT::timestamp                   as data_updated_at
 from {{ source('raw', 'initial_api') }}
