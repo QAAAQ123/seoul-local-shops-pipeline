@@ -105,3 +105,24 @@ unit_tests:
       rows:
         - {industry: bakery, local_government_code: "3210000", management_number: "3210000-121-2026-00091", permit_date: 2026-12-02, business_state_code: "03", closure_date: 2026-12-11, suspension_start_date: null, business_type_name: 제과점영업, lot_number_address: 서울 지번, x: 200250.447804795, y: 444683.220506107, last_modified_at: "2026-12-12 04:15:12", data_updated_at: "2026-12-13 22:15:36"}
         - {industry: karaoke_room, local_government_code: "3210000", management_number: CDFF3242052002000042, permit_date: 2002-01-01, business_state_code: "02", closure_date: null, suspension_start_date: 2026-12-01, business_type_name: null, lot_number_address: null, x: null, y: null, last_modified_at: "2026-12-01 00:00:00", data_updated_at: "2026-12-13 22:15:36"}
+
+  - name: stg_businesses_unions_sources
+    description: 원천별 stg 모델 3개를 합치고, 행마다 원천 이름을 source에 남긴다.
+    model: stg_businesses
+    given:
+      - input: ref('base_raw__initial_csv')
+        rows:
+          - {management_number: C1}
+      - input: ref('base_raw__initial_api')
+        rows:
+          - {management_number: A1}
+      - input: ref('base_raw__incremental_api')
+        rows:
+          - {management_number: I1}
+          - {management_number: I2}
+    expect:
+      rows:
+        - {source: initial_csv, management_number: C1}
+        - {source: initial_api, management_number: A1}
+        - {source: incremental_api, management_number: I1}
+        - {source: incremental_api, management_number: I2}
