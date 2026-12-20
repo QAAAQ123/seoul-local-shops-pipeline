@@ -1,0 +1,107 @@
+unit_tests:
+  - name: base_raw__initial_csv_cleans_values
+    description: 공백을 지우고, 공백뿐인 값은 NULL, 날짜·시각·좌표는 타입을 바꾼다.
+    model: base_raw__initial_csv
+    given:
+      # source에 열 정의가 없어 dict 입력은 열을 추론하지 못한다 → sql 입력
+      - input: source('raw', 'initial_csv')
+        format: sql
+        rows: |
+          select
+              'pharmacy' as industry, '3000000   ' as "개방자치단체코드", 'PHMD1   ' as "관리번호",
+              '2001-05-23              ' as "인허가일자", '가약국  ' as "사업장명",
+              '03  ' as "영업상태코드", '폐업  ' as "영업상태명", '02  ' as "상세영업상태코드", '폐업  ' as "상세영업상태명",
+              '          ' as "인허가취소일자", '2022-05-02              ' as "폐업일자",
+              '          ' as "휴업시작일자", '          ' as "휴업종료일자", null as "재개업일자", null as "업태구분명",
+              '서울 지번  ' as "지번주소", '서울 도로명  ' as "도로명주소",
+              '187619.993071747    ' as "좌표정보(X)", '451234.5            ' as "좌표정보(Y)",
+              '2002-01-17 00:00:00' as "최종수정일자", '2026-01-14 14:26:37' as "데이터갱신일자"
+          union all
+          select
+              'pharmacy', '3000000   ', 'PHMD2   ',
+              '2010-01-01              ', '나약국  ',
+              '01  ', '영업/정상  ', '13  ', '영업중  ',
+              '          ', '          ',
+              '          ', '          ', null, null,
+              '          ', '          ',
+              '                    ', '                    ',
+              '2010-01-01 00:00:00', '2026-01-14 14:26:37'
+          union all
+          -- 원천 오류: 평년 2월 29일이 YYYYMMDD 형식으로 들어 있음 (폐업일자 3건)
+          select
+              'beauty_salon', '3000000   ', 'B1   ',
+              '2000-01-01              ', '다미용실  ',
+              '03  ', '폐업  ', '02  ', '폐업  ',
+              null, '20060229                ',
+              null, null, null, null,
+              null, null,
+              null, null,
+              '2006-03-01 00:00:00', '2026-01-14 14:26:37'
+    expect:
+      rows:
+        - {industry: pharmacy, local_government_code: "3000000", management_number: PHMD1, permit_date: 2001-05-23, business_name: 가약국, business_state_code: "03", business_state_name: 폐업, closure_date: 2022-05-02, permit_cancel_date: null, lot_number_address: 서울 지번, road_name_address: 서울 도로명, x: 187619.993071747, y: 451234.5, last_modified_at: "2002-01-17 00:00:00", data_updated_at: "2026-01-14 14:26:37"}
+        - {industry: pharmacy, local_government_code: "3000000", management_number: PHMD2, permit_date: 2010-01-01, business_name: 나약국, business_state_code: "01", business_state_name: 영업/정상, closure_date: null, permit_cancel_date: null, lot_number_address: null, road_name_address: null, x: null, y: null, last_modified_at: "2010-01-01 00:00:00", data_updated_at: "2026-01-14 14:26:37"}
+        - {industry: beauty_salon, local_government_code: "3000000", management_number: B1, permit_date: 2000-01-01, business_name: 다미용실, business_state_code: "03", business_state_name: 폐업, closure_date: 2006-02-28, permit_cancel_date: null, lot_number_address: null, road_name_address: null, x: null, y: null, last_modified_at: "2006-03-01 00:00:00", data_updated_at: "2026-01-14 14:26:37"}
+
+  - name: base_raw__initial_api_cleans_values
+    description: 빈 문자열은 NULL, 날짜·시각·좌표는 타입을 바꾼다. 원천에 없는 업태구분명은 NULL.
+    model: base_raw__initial_api
+    given:
+      - input: source('raw', 'initial_api')
+        format: sql
+        rows: |
+          select
+              'pet_grooming' as industry, '3160000' as OPN_ATMY_GRP_CD, '316000004920260007' as MNG_NO,
+              '2026-12-11'::date as LCPMT_YMD, '탑앤탑 그루밍' as BPLC_NM,
+              '03' as SALS_STTS_CD, '폐업' as SALS_STTS_NM, '0000' as DTL_SALS_STTS_CD, '폐업' as DTL_SALS_STTS_NM,
+              '' as LCPMT_RTRCN_YMD, '2026-10-28' as CLSBIZ_YMD,
+              '' as TCBIZ_BGNG_YMD, '' as TCBIZ_END_YMD, '' as ROBIZ_YMD,
+              '서울 지번' as LOTNO_ADDR, '서울 도로명' as ROAD_NM_ADDR,
+              '186144.880821445' as CRD_INFO_X, '443706.570673762' as CRD_INFO_Y,
+              '2026-12-11 15:49:18'::timestamp as LAST_MDFCN_PNT, '2026-12-12 22:02:54'::timestamp as DAT_UPDT_PNT
+          union all
+          select
+              'pet_grooming', '3160000', '316000004920260008',
+              '2020-01-01'::date, '나미용',
+              '01', '영업/정상', '0000', '정상',
+              '', '',
+              '2025-09-09', '2024-07-20', '2024-02-02',
+              '서울 지번2', '서울 도로명2',
+              '', '',
+              '2020-01-01 00:00:00'::timestamp, '2026-12-12 22:02:54'::timestamp
+    expect:
+      rows:
+        - {industry: pet_grooming, local_government_code: "3160000", management_number: "316000004920260007", permit_date: 2026-12-11, business_name: 탑앤탑 그루밍, business_state_code: "03", permit_cancel_date: null, closure_date: 2026-10-28, suspension_start_date: null, reopen_date: null, business_type_name: null, x: 186144.880821445, y: 443706.570673762, last_modified_at: "2026-12-11 15:49:18", data_updated_at: "2026-12-12 22:02:54"}
+        - {industry: pet_grooming, local_government_code: "3160000", management_number: "316000004920260008", permit_date: 2020-01-01, business_name: 나미용, business_state_code: "01", permit_cancel_date: null, closure_date: null, suspension_start_date: 2025-09-09, reopen_date: 2024-02-02, business_type_name: null, x: null, y: null, last_modified_at: "2020-01-01 00:00:00", data_updated_at: "2026-12-12 22:02:54"}
+
+  - name: base_raw__incremental_api_cleans_values
+    description: 공백을 지우고, 빈 값은 NULL, 날짜·시각·좌표는 타입을 바꾼다.
+    model: base_raw__incremental_api
+    given:
+      # source가 모든 열을 VARCHAR로 읽는다 (_raw__sources.yml)
+      - input: source('raw', 'incremental_api')
+        format: sql
+        rows: |
+          select
+              'bakery' as industry, '3210000' as OPN_ATMY_GRP_CD, '3210000-121-2026-00091' as MNG_NO,
+              '2026-12-02' as LCPMT_YMD, '라파티세리 킴' as BPLC_NM,
+              '03' as SALS_STTS_CD, '폐업' as SALS_STTS_NM, '02' as DTL_SALS_STTS_CD, '폐업' as DTL_SALS_STTS_NM,
+              null as LCPMT_RTRCN_YMD, '2026-12-11' as CLSBIZ_YMD,
+              null as TCBIZ_BGNG_YMD, null as TCBIZ_END_YMD, null as ROBIZ_YMD, '제과점영업' as BZSTAT_SE_NM,
+              '서울 지번 ' as LOTNO_ADDR, '서울 도로명' as ROAD_NM_ADDR,
+              '200250.447804795    ' as CRD_INFO_X, '444683.220506107    ' as CRD_INFO_Y,
+              '2026-12-12 04:15:12' as LAST_MDFCN_PNT, '2026-12-13 22:15:36' as DAT_UPDT_PNT
+          union all
+          select
+              'karaoke_room', '3210000', 'CDFF3242052002000042',
+              '2002-01-01', '노래방',
+              '02', '휴업', '02', '휴업',
+              '', '',
+              '2026-12-01', '', '', null,
+              '', '서울 도로명2',
+              '', '',
+              '2026-12-01 00:00:00', '2026-12-13 22:15:36'
+    expect:
+      rows:
+        - {industry: bakery, local_government_code: "3210000", management_number: "3210000-121-2026-00091", permit_date: 2026-12-02, business_state_code: "03", closure_date: 2026-12-11, suspension_start_date: null, business_type_name: 제과점영업, lot_number_address: 서울 지번, x: 200250.447804795, y: 444683.220506107, last_modified_at: "2026-12-12 04:15:12", data_updated_at: "2026-12-13 22:15:36"}
+        - {industry: karaoke_room, local_government_code: "3210000", management_number: CDFF3242052002000042, permit_date: 2002-01-01, business_state_code: "02", closure_date: null, suspension_start_date: 2026-12-01, business_type_name: null, lot_number_address: null, x: null, y: null, last_modified_at: "2026-12-01 00:00:00", data_updated_at: "2026-12-13 22:15:36"}
