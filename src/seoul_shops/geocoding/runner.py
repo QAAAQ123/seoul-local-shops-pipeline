@@ -6,6 +6,9 @@ import duckdb
 
 from seoul_shops.geocoding.sgis_client import SGISClient
 
+# 일시적 실패: 저장하지 않아 다음 실행에서 다시 요청한다
+TRANSIENT_CODES = {"timeout", "server error", "unexpected error", "-401"}
+
 
 def _geocode_pair(
     client: SGISClient, lot: str | None, road: str | None
@@ -53,6 +56,7 @@ def run_geocoding(
     """geocoding_results에 없는 요청 주소 쌍을 지오코딩해 누적 저장한다.
 
     결과가 있는 주소 쌍은 성공·실패와 관계없이 다시 요청하지 않는다.
+    일시적 실패(TRANSIENT_CODES)는 저장하지 않아 다음 실행에서 다시 요청한다.
     예외가 나면 그 전까지의 결과를 저장한 뒤 예외를 그대로 전파한다.
 
     Args:
@@ -90,7 +94,10 @@ def run_geocoding(
     saved = 0
     try:
         for lot, road in pairs:
-            results.append((lot, road, *_geocode_pair(client, lot, road)))
+            result = _geocode_pair(client, lot, road)
+            if result[2] in TRANSIENT_CODES:
+                continue
+            results.append((lot, road, *result))
             if len(results) >= batch_size:
                 _save(con, results)
                 saved += len(results)

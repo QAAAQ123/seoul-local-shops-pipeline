@@ -158,3 +158,17 @@ def test_idempotent():
     assert (
         con.execute("select * from geocoding_results order by all").fetchall() == before
     )
+
+
+@pytest.mark.parametrize(
+    "code", ["timeout", "server error", "unexpected error", "-401"]
+)
+def test_transient_failure_not_saved_and_retried_next_run(code):
+    """일시적 실패(timeout, 서버 에러, 기타 에러, 토큰 오류)는 저장하지 않아 다음 실행에서 다시 요청한다."""
+    con = make_con([("지번", None), ("지번2", None)])
+    client = FakeClient({"지번": (None, None, code)})
+    assert run_geocoding(con, client) == 1
+    assert results(con) == [("지번2", None, 127.0, 37.5, "0")]
+    retry = FakeClient()
+    assert run_geocoding(con, retry) == 1
+    assert retry.calls == ["지번"]
