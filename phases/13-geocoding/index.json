@@ -13,7 +13,10 @@
     {
       "step": 1,
       "name": "sgis-client",
-      "status": "pending"
+      "status": "completed",
+      "started_at": "2026-12-20T20:16:08+0900",
+      "summary": "SGISClient(consumer_key, consumer_secret): request_count(지오코딩 요청 수), _is_token_valid(accessTimeout 밀리초 비교), _issue_token(실패 시 5회 재요청 후 RuntimeError), geocode(address) -> (x, y, response_code). response_code: errCd 문자열(\"0\" 성공, 예 \"-200\"), \"timeout\", \"server error\", \"unexpected error\". timeout 10초, unit test 17개",
+      "completed_at": "2026-12-20T20:16:58+0900"
     },
     {
       "step": 2,
