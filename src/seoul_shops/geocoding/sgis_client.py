@@ -6,6 +6,8 @@ import requests
 
 TIMEOUT = 10
 TOKEN_RETRIES = 5
+# 만료 직전 요청이 무효 토큰으로 실패하지 않도록 1분 일찍 재발급
+TOKEN_MARGIN_MS = 60_000
 
 
 class SGISClient:
@@ -33,12 +35,15 @@ class SGISClient:
         return self._request_count
 
     def _is_token_valid(self) -> bool:
-        """토큰이 있고 만료 예정 시각 전인지 확인한다.
+        """토큰이 있고 만료 예정 시각까지 여유 시간(1분)보다 많이 남았는지 확인한다.
 
         Returns:
             유효하면 True.
         """
-        return self._token is not None and time.time() * 1000 < self._expires_at_ms
+        return (
+            self._token is not None
+            and time.time() * 1000 < self._expires_at_ms - TOKEN_MARGIN_MS
+        )
 
     def _issue_token(self) -> None:
         """토큰을 발급받아 토큰과 만료 예정 시각(epoch 밀리초)을 저장한다.

@@ -80,10 +80,16 @@ def test_token_invalid_without_token(now):
     assert not SGISClient("KEY", "SECRET")._is_token_valid()
 
 
-def test_token_valid_before_expiry(client, now):
-    """만료 예정 시각 전이면 토큰이 유효하다."""
-    now["t"] = int(TIMEOUT_MS) / 1000 - 1
+def test_token_valid_before_margin(client, now):
+    """만료 예정 시각보다 여유 시간(60초) 넘게 남았으면 토큰이 유효하다."""
+    now["t"] = int(TIMEOUT_MS) / 1000 - 61
     assert client._is_token_valid()
+
+
+def test_token_invalid_within_margin(client, now):
+    """만료 예정 시각까지 여유 시간(60초) 이내로 남으면 토큰이 유효하지 않다."""
+    now["t"] = int(TIMEOUT_MS) / 1000 - 60
+    assert not client._is_token_valid()
 
 
 def test_token_invalid_after_expiry(client, now):
