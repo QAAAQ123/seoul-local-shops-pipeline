@@ -1,0 +1,10 @@
+{
+  "project": "seoul-local-shops-pipeline",
+  "phase": "13-geocoding",
+  "steps": [
+    { "step": 0, "name": "geocoding-requests", "status": "pending" },
+    { "step": 1, "name": "sgis-client", "status": "pending" },
+    { "step": 2, "name": "geocoding-runner", "status": "pending" },
+    { "step": 3, "name": "trd-update", "status": "pending" }
+  ]
+}

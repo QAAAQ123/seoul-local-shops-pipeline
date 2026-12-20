@@ -4,6 +4,10 @@
       "dir": "raw-extract",
       "status": "completed",
       "completed_at": "2026-12-12T12:11:52+0900"
+    },
+    {
+      "dir": "13-geocoding",
+      "status": "pending"
     }
   ]
 }
