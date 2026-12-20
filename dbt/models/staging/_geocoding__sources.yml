@@ -1,0 +1,5 @@
+sources:
+  - name: geocoding
+    schema: main  # Python이 dbt와 같은 DuckDB 파일의 기본 스키마에 만든다
+    tables:
+      - name: geocoding_results

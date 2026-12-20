@@ -77,6 +77,7 @@ def run_all(client):
 
 
 def test_keys_match_trd(client):
+    """초기 적재 결과가 TRD 키 구조(CSV 19개 업종 + API 동물미용업, 각 데이터와 manifest)와 같다."""
     assert run_all(client) == ({}, {})
     ks = keys(client)
     base = "businesses/initial/industry={}/{}"
@@ -88,6 +89,7 @@ def test_keys_match_trd(client):
 
 
 def test_rerun_same_date_is_idempotent(client):
+    """초기 적재를 다시 실행해도 키와 데이터가 같다."""
     run_all(client)
     first_keys, first = keys(client), snapshot(client)
     run_all(client)
@@ -96,6 +98,8 @@ def test_rerun_same_date_is_idempotent(client):
 
 
 def test_failure_leaves_no_data_for_that_industry(client):
+    """실패한 업종은 데이터를 남기지 않고 다른 업종은 저장되며, 그 업종만 다시 실행하면 채워진다."""
+
     def flaky(url, **kw):
         if "OA-16480" in url:  # clinic
             raise requests.ConnectionError("down")
@@ -114,6 +118,7 @@ def test_failure_leaves_no_data_for_that_industry(client):
 
 
 def test_history_keys_and_empty_array(client):
+    """이력 수집은 20개 업종 증분 키에 저장하고, 결과가 없으면 빈 배열을 저장한다."""
     with patch("requests.get", side_effect=api_resp):
         assert run_history(client, D, bucket=TEST_BUCKET) == {}
     ks = keys(client)
@@ -129,6 +134,7 @@ def test_history_keys_and_empty_array(client):
 
 
 def test_history_rerun_same_date_is_idempotent(client):
+    """같은 수집일자로 이력 수집을 다시 실행해도 키와 데이터가 같다."""
     with patch("requests.get", side_effect=api_resp):
         run_history(client, D, bucket=TEST_BUCKET)
         first_keys, first = keys(client), snapshot(client)

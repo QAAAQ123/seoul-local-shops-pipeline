@@ -208,3 +208,29 @@ unit_tests:
         management_number,epsg_4326_x,epsg_4326_y
         C1,127.04518231505243,37.51820997226681
         C2,,
+
+  - name: stg_geocoding_requests_selects_addresses_without_coordinates
+    description: 좌표가 둘 다 없고 주소가 하나라도 있는 행의 (지번, 도로명) 쌍을 중복 없이 고른다.
+    model: stg_geocoding_requests
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        # 빈 칸은 NULL
+        rows: |
+          normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y
+          서울특별시 강서구 방화동 829-2,서울특별시 강서구 금낭화로 287-10,,
+          서울특별시 강서구 방화동 829-2,서울특별시 강서구 금낭화로 287-10,,
+          서울특별시 구로구 구로3동 1125-5,서울특별시 양천구 신월로 164,127.0,
+          서울특별시 구로구 구로3동 1125-6,서울특별시 양천구 신월로 165,,37.5
+          서울특별시 구로구 구로3동 1125-7,서울특별시 양천구 신월로 166,127.0,37.5
+          ,,,
+          ,서울특별시 강북구 오현로12길 34,,
+          서울특별시 강동구 천호동,,,
+    expect:
+      format: csv
+      # 빈 칸은 NULL
+      rows: |
+        normalized_lot_number_address,normalized_road_name_address
+        서울특별시 강서구 방화동 829-2,서울특별시 강서구 금낭화로 287-10
+        ,서울특별시 강북구 오현로12길 34
+        서울특별시 강동구 천호동,
