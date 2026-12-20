@@ -2,9 +2,28 @@
   "project": "seoul-local-shops-pipeline",
   "phase": "13-geocoding",
   "steps": [
-    { "step": 0, "name": "geocoding-requests", "status": "pending" },
-    { "step": 1, "name": "sgis-client", "status": "pending" },
-    { "step": 2, "name": "geocoding-runner", "status": "pending" },
-    { "step": 3, "name": "trd-update", "status": "pending" }
-  ]
+    {
+      "step": 0,
+      "name": "geocoding-requests",
+      "status": "completed",
+      "started_at": "2026-12-20T20:15:02+0900",
+      "summary": "dbt 모델 stg_geocoding_requests(table): stg_businesses에서 좌표(epsg_4326_x·y) 둘 다 NULL이고 주소가 하나라도 있는 행의 normalized_lot_number_address·normalized_road_name_address 쌍을 distinct로 출력, unit test 추가"
+    },
+    {
+      "step": 1,
+      "name": "sgis-client",
+      "status": "pending"
+    },
+    {
+      "step": 2,
+      "name": "geocoding-runner",
+      "status": "pending"
+    },
+    {
+      "step": 3,
+      "name": "trd-update",
+      "status": "pending"
+    }
+  ],
+  "created_at": "2026-12-20T20:15:02+0900"
 }
