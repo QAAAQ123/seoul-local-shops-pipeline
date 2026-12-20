@@ -51,6 +51,7 @@ def api_key(monkeypatch):
 
 
 def test_pages_merged_into_one_array():
+    """여러 페이지를 순서대로 받아 하나의 배열로 저장하고, manifest에 행 수·바이트·페이지 수를 기록한다."""
     client = FakeClient()
     pages = [
         page(250, [{"MNG_NO": str(i)} for i in range(100)]),
@@ -71,6 +72,7 @@ def test_pages_merged_into_one_array():
 
 
 def test_single_item_dict_becomes_list_and_korean_kept():
+    """item이 1건이라 dict로 와도 배열로 저장하고, 한글을 이스케이프 없이 유지한다."""
     client = FakeClient()
     with patch("requests.get", return_value=page(1, {"BPLC_NM": "약국"})):
         extract_api(client, "pharmacy")
@@ -79,6 +81,7 @@ def test_single_item_dict_becomes_list_and_korean_kept():
 
 
 def test_info_queries_seoul_all_without_date_condition():
+    """/info는 서울 전체 조건(6110000_ALL)만 걸고 날짜 조건 없이 100건씩 JSON으로 요청한다."""
     with patch("requests.get", return_value=page(0, None)) as get:
         extract_api(FakeClient(), "pharmacy")
     params = get.call_args.kwargs["params"]
@@ -91,6 +94,7 @@ def test_info_queries_seoul_all_without_date_condition():
 
 
 def test_history_queries_collected_date_and_stores_incremental_key():
+    """/history는 수집일자 기준 날짜 조건으로 요청하고, 증분 키에 데이터와 manifest를 키 노출 없이 저장한다."""
     client = FakeClient()
     with patch("requests.get", return_value=page(1, [{"MNG_NO": "1"}])) as get:
         key = extract_history(client, "pharmacy", D)
@@ -109,6 +113,7 @@ def test_history_queries_collected_date_and_stores_incremental_key():
 
 
 def test_secret_not_in_stored_objects():
+    """저장한 데이터·manifest에 API 키가 들어가지 않고, manifest에 조건과 원천 URL을 기록한다."""
     client = FakeClient()
     with patch("requests.get", return_value=page(1, [{"a": 1}])):
         extract_api(client, "pharmacy")
@@ -119,6 +124,7 @@ def test_secret_not_in_stored_objects():
 
 
 def test_midway_failure_writes_nothing():
+    """페이지 수집 중간에 실패하면 아무것도 저장하지 않고 RuntimeError를 낸다."""
     client = FakeClient()
     first = page(250, [{"a": 1}] * 100)
     with (
@@ -130,6 +136,7 @@ def test_midway_failure_writes_nothing():
 
 
 def test_non_json_response_raises_with_http_status_without_secret():
+    """JSON이 아닌 응답이면 HTTP 상태를 담고 키는 노출하지 않는 RuntimeError를 낸다."""
     err = requests.JSONDecodeError("Expecting value", f"<xml>{SECRET}</xml>", 0)
     resp = response(err, status=500)
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
@@ -141,6 +148,7 @@ def test_non_json_response_raises_with_http_status_without_secret():
 
 
 def test_gateway_error_shows_http_status_and_code():
+    """게이트웨이 에러 응답이면 HTTP 상태·사유 코드·에러명을 담은 RuntimeError를 내고 아무것도 저장하지 않는다."""
     gateway = {
         "OpenAPI_ServiceResponse": {
             "cmmMsgHeader": {
@@ -175,6 +183,7 @@ def test_gateway_error_shows_http_status_and_code():
     ],
 )
 def test_api_error_code_message_and_description(code, name, desc):
+    """API 결과 코드가 오류면 코드·이름·설명을 담은 RuntimeError를 낸다(모르는 코드 포함)."""
     with (
         patch("requests.get", return_value=page(0, None, code=code)),
         pytest.raises(RuntimeError) as exc,
@@ -197,6 +206,7 @@ def test_api_error_code_message_and_description(code, name, desc):
     ids=["no_response", "no_header", "no_body"],
 )
 def test_malformed_response_raises(data):
+    """응답에 response·header·body가 없으면 RuntimeError를 내고 아무것도 저장하지 않는다."""
     client = FakeClient()
     with (
         patch("requests.get", return_value=response(data)),
@@ -207,6 +217,7 @@ def test_malformed_response_raises(data):
 
 
 def test_missing_api_key_raises(monkeypatch):
+    """API 키 환경변수가 없으면 요청하지 않고 RuntimeError를 낸다."""
     monkeypatch.delenv("DATA_GO_KR_API_KEY")
     with patch("requests.get") as get, pytest.raises(RuntimeError):
         extract_api(FakeClient(), "pharmacy")

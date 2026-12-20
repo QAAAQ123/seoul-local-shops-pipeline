@@ -33,6 +33,7 @@ def fake_response(
 
 
 def test_bytes_stored_unchanged():
+    """나눠 받은 CSV 바이트를 원본 그대로 저장하고, manifest에 바이트·행 수·원천 URL·다운로드 시각을 기록한다."""
     client = FakeClient()
     with patch("requests.get", return_value=fake_response([SAMPLE[:5], SAMPLE[5:]])):
         key = extract_csv(client, "pharmacy")
@@ -46,6 +47,7 @@ def test_bytes_stored_unchanged():
 
 
 def test_row_count_uses_csv_parser():
+    """행 수는 CSV 파서로 센다(따옴표 안 줄바꿈은 한 행)."""
     body = '관리번호,사업장명\n1,"약\n국"\n2,b\n'.encode("cp949")
     client = FakeClient()
     with patch("requests.get", return_value=fake_response([body])):
@@ -55,12 +57,14 @@ def test_row_count_uses_csv_parser():
 
 
 def test_pet_grooming_raises_value_error():
+    """CSV가 없는 동물미용업은 요청하지 않고 ValueError를 낸다."""
     with patch("requests.get") as get, pytest.raises(ValueError):
         extract_csv(FakeClient(), "pet_grooming")
     get.assert_not_called()
 
 
 def test_http_error_shows_status_and_writes_nothing():
+    """HTTP 에러면 상태를 담은 RuntimeError를 내고 아무것도 저장하지 않는다."""
     client = FakeClient()
     resp = fake_response(status=500)
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
@@ -70,6 +74,7 @@ def test_http_error_shows_status_and_writes_nothing():
 
 
 def test_html_response_raises_and_writes_nothing():
+    """HTML 응답이면 HTTP 상태·Content-Type을 담은 RuntimeError를 내고 아무것도 저장하지 않는다."""
     client = FakeClient()
     resp = fake_response(chunks=[b"<html>alert</html>"], content_type="text/html")
     with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
@@ -80,6 +85,7 @@ def test_html_response_raises_and_writes_nothing():
 
 
 def test_midway_failure_writes_nothing():
+    """다운로드 중간에 끊기면 RuntimeError를 내고 아무것도 저장하지 않는다."""
     client = FakeClient()
     resp = fake_response()
     resp.iter_content.side_effect = requests.ConnectionError("끊김")
