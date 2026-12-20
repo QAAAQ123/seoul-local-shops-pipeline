@@ -50,6 +50,7 @@ def results(con):
 
 
 def test_creates_table_with_schema():
+    """결과 테이블이 없으면 6개 열(이름·타입)로 만들고, 요청 주소가 없으면 0을 돌려준다."""
     con = make_con([])
     assert run_geocoding(con, FakeClient()) == 0
     cols = con.execute("describe geocoding_results").fetchall()
@@ -64,6 +65,7 @@ def test_creates_table_with_schema():
 
 
 def test_keeps_existing_rows_and_skips_done_pairs():
+    """기존 결과 행은 유지하고, 결과가 있는 주소 쌍(실패·NULL 주소 포함)은 다시 요청하지 않는다."""
     con = make_con(
         [("지번1", "도로1"), ("지번2", None), (None, "도로3"), ("지번4", None)]
     )
@@ -85,6 +87,7 @@ def test_keeps_existing_rows_and_skips_done_pairs():
 
 
 def test_road_success_skips_lot():
+    """도로명주소가 성공하면 지번주소는 요청하지 않고 도로명 결과를 저장한다."""
     con = make_con([("지번", "도로")])
     client = FakeClient()
     run_geocoding(con, client)
@@ -93,6 +96,7 @@ def test_road_success_skips_lot():
 
 
 def test_road_failure_falls_back_to_lot():
+    """도로명주소가 실패하면 지번주소로 요청하고 지번 결과를 저장한다."""
     con = make_con([("지번", "도로")])
     client = FakeClient({"도로": FAIL, "지번": (126.9, 37.4, "0")})
     run_geocoding(con, client)
@@ -101,6 +105,7 @@ def test_road_failure_falls_back_to_lot():
 
 
 def test_both_fail_stores_lot_result():
+    """도로명·지번 모두 실패하면 마지막 응답(지번)의 실패 코드를 저장한다."""
     con = make_con([("지번", "도로")])
     client = FakeClient({"도로": (None, None, "timeout"), "지번": FAIL})
     run_geocoding(con, client)
@@ -108,6 +113,7 @@ def test_both_fail_stores_lot_result():
 
 
 def test_no_road_requests_lot_only():
+    """도로명주소가 없으면 지번주소만 요청한다."""
     con = make_con([("지번", None)])
     client = FakeClient()
     run_geocoding(con, client)
@@ -116,6 +122,7 @@ def test_no_road_requests_lot_only():
 
 
 def test_no_lot_stores_road_failure():
+    """지번주소가 없으면 도로명 실패 결과를 그대로 저장한다."""
     con = make_con([(None, "도로")])
     client = FakeClient({"도로": FAIL})
     run_geocoding(con, client)
@@ -124,12 +131,14 @@ def test_no_lot_stores_road_failure():
 
 
 def test_saves_in_batches():
+    """batch_size보다 주소가 많으면 여러 번 나눠 모두 저장하고 저장 건수를 돌려준다."""
     con = make_con([(f"지번{i}", None) for i in range(5)])
     assert run_geocoding(con, FakeClient(), batch_size=2) == 5
     assert len(results(con)) == 5
 
 
 def test_saves_before_exception_and_reraises():
+    """처리 중 예외가 나면 그 전까지의 결과를 저장한 뒤 예외를 전파한다."""
     con = make_con([(f"지번{i}", None) for i in range(5)])
     client = FakeClient(raise_after=3)
     with pytest.raises(RuntimeError):
@@ -139,6 +148,7 @@ def test_saves_before_exception_and_reraises():
 
 
 def test_idempotent():
+    """두 번 실행하면 두 번째는 요청 없이 0을 돌려주고 결과 테이블이 바뀌지 않는다."""
     con = make_con([("지번", "도로"), ("지번2", None), (None, "도로3")])
     assert run_geocoding(con, FakeClient()) == 3
     before = con.execute("select * from geocoding_results order by all").fetchall()

@@ -61,6 +61,7 @@ def client(now):
 
 
 def test_issue_token_stores_token_and_expiry(now):
+    """토큰 발급 시 토큰과 만료 예정 시각(밀리초)을 저장하고, 인증 URL·키·timeout 10초로 요청한다."""
     c = SGISClient("KEY", "SECRET")
     with patch("requests.get", return_value=token_ok()) as get:
         c._issue_token()
@@ -75,20 +76,24 @@ def test_issue_token_stores_token_and_expiry(now):
 
 
 def test_token_invalid_without_token(now):
+    """토큰이 없으면 유효하지 않다."""
     assert not SGISClient("KEY", "SECRET")._is_token_valid()
 
 
 def test_token_valid_before_expiry(client, now):
+    """만료 예정 시각 전이면 토큰이 유효하다."""
     now["t"] = int(TIMEOUT_MS) / 1000 - 1
     assert client._is_token_valid()
 
 
 def test_token_invalid_after_expiry(client, now):
+    """만료 예정 시각이 되면 토큰이 유효하지 않다."""
     now["t"] = int(TIMEOUT_MS) / 1000
     assert not client._is_token_valid()
 
 
 def test_geocode_issues_token_when_missing(now):
+    """토큰이 없으면 지오코딩 전에 발급하고 그 토큰으로 요청한다."""
     c = SGISClient("KEY", "SECRET")
     with patch("requests.get", side_effect=[token_ok(), geo_ok()]) as get:
         c.geocode("서울 중구")
@@ -97,6 +102,7 @@ def test_geocode_issues_token_when_missing(now):
 
 
 def test_geocode_reissues_token_when_expired(client, now):
+    """토큰이 만료됐으면 재발급하고 새 토큰으로 요청한다."""
     now["t"] = int(TIMEOUT_MS) / 1000 + 1
     with patch("requests.get", side_effect=[token_ok("NEW"), geo_ok()]) as get:
         client.geocode("서울 중구")
@@ -105,6 +111,7 @@ def test_geocode_reissues_token_when_expired(client, now):
 
 
 def test_geocode_skips_token_when_valid(client):
+    """토큰이 유효하면 발급 없이 지오코딩 URL·토큰·주소·timeout 10초로 1번만 요청한다."""
     with patch("requests.get", return_value=geo_ok()) as get:
         client.geocode("서울 중구")
     assert get.call_count == 1
@@ -117,6 +124,7 @@ def test_geocode_skips_token_when_valid(client):
 
 
 def test_issue_token_raises_after_six_failures(now):
+    """토큰 발급이 6회(최초 + 5회) 모두 실패하면 키를 노출하지 않는 RuntimeError를 낸다."""
     c = SGISClient("KEY", "SECRET")
     failures = [
         response({"errCd": -100, "errMsg": "fail"}),
@@ -134,6 +142,7 @@ def test_issue_token_raises_after_six_failures(now):
 
 
 def test_issue_token_succeeds_after_retry(now):
+    """토큰 발급이 중간에 성공하면 재시도를 멈추고 유효한 토큰을 갖는다."""
     c = SGISClient("KEY", "SECRET")
     resps = [response({"errCd": -100}), requests.Timeout(), token_ok()]
     with patch("requests.get", side_effect=resps) as get:
@@ -143,6 +152,7 @@ def test_issue_token_succeeds_after_retry(now):
 
 
 def test_geocode_success(client):
+    """지오코딩 성공(addr_type 6)이면 (float x, float y, "0")을 돌려준다."""
     with patch("requests.get", return_value=geo_ok()):
         assert client.geocode("서울 중구") == (126.97, 37.56, "0")
 
@@ -170,12 +180,14 @@ def test_geocode_success(client):
     ],
 )
 def test_geocode_failure_returns_code_without_retry(client, result, expected):
+    """실패(errCd, timeout, 서버 에러, 기타 에러, addr_type 6 아님)는 재요청 없이 (None, None, 응답 코드)를 돌려준다."""
     with patch("requests.get", side_effect=[result]) as get:
         assert client.geocode("서울 중구") == (None, None, expected)
     assert get.call_count == 1
 
 
 def test_request_count_counts_only_geocoding(now):
+    """요청 횟수는 지오코딩 요청만 세고(실패 포함) 토큰 발급 요청은 세지 않는다."""
     c = SGISClient("KEY", "SECRET")
     resps = [token_ok(), geo_ok(), response({"errCd": -200}), requests.Timeout()]
     with patch("requests.get", side_effect=resps):
