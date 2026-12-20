@@ -38,7 +38,7 @@ def geo_ok():
         {
             "errCd": 0,
             "errMsg": "Success",
-            "result": {"resultdata": [{"x": "126.97", "y": "37.56"}]},
+            "result": {"resultdata": [{"x": "126.97", "y": "37.56", "addr_type": "6"}]},
         }
     )
 
@@ -156,6 +156,17 @@ def test_geocode_success(client):
         (requests.ConnectionError(), "unexpected error"),
         (response(ValueError()), "unexpected error"),
         (response({"errCd": 0, "result": {}}), "unexpected error"),
+        (
+            response(
+                {
+                    "errCd": 0,
+                    "result": {
+                        "resultdata": [{"x": "127.02", "y": "37.62", "addr_type": "4"}]
+                    },
+                }
+            ),
+            "addr_type 4",
+        ),
     ],
 )
 def test_geocode_failure_returns_code_without_retry(client, result, expected):

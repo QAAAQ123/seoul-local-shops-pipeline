@@ -73,7 +73,8 @@ class SGISClient:
 
         Returns:
             (x 경도, y 위도, 응답 코드). 응답 코드는 errCd 문자열(성공 "0"),
-            "timeout", "server error", "unexpected error" 중 하나. 실패면 x, y는 None.
+            "addr_type N"(지번·건물 단위가 아닌 결과), "timeout", "server error",
+            "unexpected error" 중 하나. 실패면 x, y는 None.
 
         Raises:
             RuntimeError: 토큰 발급이 실패했을 때.
@@ -93,6 +94,9 @@ class SGISClient:
             if data["errCd"] != 0:
                 return None, None, str(data["errCd"])
             point = data["result"]["resultdata"][0]
+            # 6(지번·건물)이 아니면 동 대표 좌표 등이라 실패
+            if point["addr_type"] != "6":
+                return None, None, f"addr_type {point['addr_type']}"
             return float(point["x"]), float(point["y"]), "0"
         except requests.Timeout:
             return None, None, "timeout"
