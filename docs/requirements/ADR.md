@@ -26,7 +26,7 @@
 | AD-13 | 비밀값 관리 | SSM Parameter Store | – | – |
 | AD-14 | 모니터링·알림 | (미정) 후보: CloudWatch 경보 + SNS 메일 | – | – |
 | AD-15 | 인프라 관리 | (미정) 후보: Terraform | – | – |
-| AD-16 | 지오코딩 API | SGIS 지오코딩(WGS84) | 결과 저장 금지 조항 없음(브이월드·카카오는 저장 금지), 결과 EPSG:4326 | 약관 변경, 호출 한도 부족 |
+| AD-16 | 지오코딩 API | SGIS 지오코딩(WGS84) | 결과 저장 금지 조항 없음(브이월드·카카오는 저장 금지), 결과 EPSG:4326 | 약관 변경 |
 
 **CI/CD**: GitHub Actions (테스트 + Ruff)
 
