@@ -1,0 +1,40 @@
+{
+  "project": "seoul-local-shops-pipeline",
+  "phase": "13-geocoding",
+  "steps": [
+    {
+      "step": 0,
+      "name": "geocoding-requests",
+      "status": "completed",
+      "started_at": "2026-12-20T20:15:02+0900",
+      "summary": "dbt 모델 stg_geocoding_requests(table): stg_businesses에서 좌표(epsg_4326_x·y) 둘 다 NULL이고 주소가 하나라도 있는 행의 normalized_lot_number_address·normalized_road_name_address 쌍을 distinct로 출력, unit test 추가",
+      "completed_at": "2026-12-20T20:16:08+0900"
+    },
+    {
+      "step": 1,
+      "name": "sgis-client",
+      "status": "completed",
+      "started_at": "2026-12-20T20:16:08+0900",
+      "summary": "SGISClient(consumer_key, consumer_secret): request_count(지오코딩 요청 수), _is_token_valid(accessTimeout 밀리초 비교), _issue_token(실패 시 5회 재요청 후 RuntimeError), geocode(address) -> (x, y, response_code). response_code: errCd 문자열(\"0\" 성공, 예 \"-200\"), \"timeout\", \"server error\", \"unexpected error\". timeout 10초, unit test 17개",
+      "completed_at": "2026-12-20T20:17:16+0900"
+    },
+    {
+      "step": 2,
+      "name": "geocoding-runner",
+      "status": "completed",
+      "started_at": "2026-12-20T20:17:16+0900",
+      "summary": "run_geocoding(con, client, batch_size=5000) -> int(저장한 주소 쌍 수): stg_geocoding_requests 중 geocoding_results에 없는 쌍만(is not distinct from anti join) 도로명→실패·없음 시 지번 순으로 지오코딩, batch_size마다·예외 시 finally로 unnest insert 누적 저장. geocoding_results(normalized_lot_number_address VARCHAR, normalized_road_name_address VARCHAR, epsg_4326_x DOUBLE, epsg_4326_y DOUBLE, response_code VARCHAR, responded_at TIMESTAMP)는 create table if not exists, unit test 10개",
+      "completed_at": "2026-12-20T20:18:31+0900"
+    },
+    {
+      "step": 3,
+      "name": "trd-update",
+      "status": "completed",
+      "started_at": "2026-12-20T20:18:31+0900",
+      "summary": "TRD 2장 호출 한도 문장의 지오코딩 한도를 \"SGIS 키당 하루 50,000회\"에서 \"지오코딩(SGIS)은 무제한 요청 가능하다\"로 변경",
+      "completed_at": "2026-12-20T20:18:55+0900"
+    }
+  ],
+  "created_at": "2026-12-20T20:15:02+0900",
+  "completed_at": "2026-12-20T20:18:56+0900"
+}

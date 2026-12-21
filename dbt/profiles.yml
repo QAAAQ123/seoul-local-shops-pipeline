@@ -1,0 +1,17 @@
+seoul_shops: #dbt_project.yml의 profile 이름
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: seoul_shops.duckdb # DW, dbt/에서 실행하면 dbt/seoul_shops.duckdb에 파일 생성
+      extensions:
+        - httpfs #S3 읽기
+        - spatial # 좌표계 변환(ST_Transform)
+      secrets:
+        - type: s3
+          key_id: "{{ env_var('S3_ACCESS_KEY', 'minioadmin') }}"
+          secret: "{{ env_var('S3_SECRET_KEY', 'minioadmin') }}"
+          endpoint: localhost:9000
+          url_style: path
+          use_ssl: false
+          region: us-east-1

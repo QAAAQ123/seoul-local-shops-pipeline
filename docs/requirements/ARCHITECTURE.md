@@ -66,6 +66,7 @@ flowchart LR
 src/seoul_shops/      # 수집·적재 로직 (Python 패키지)
   common/             # 업종 매핑, 객체 저장소 접근, 공공데이터포털 응답 코드
   extract/            # CSV·API 수집, 업종별 실행
+  geocoding/          # SGIS 지오코딩, 결과 테이블 저장
 dags/                 # Airflow DAG
 dbt/                  # dbt 프로젝트 (models, tests, macros)
 site/                 # 정적 조회 사이트 (AD-12 결정 후)
@@ -78,4 +79,4 @@ phases/               # harness step 기록
 ```
 - DAG는 실행 순서만 정의하고 로직은 `src/seoul_shops`를 호출한다. Airflow 없이 테스트하기 위해서다.
 - `src/seoul_shops`는 `pyproject.toml`에 패키지로 등록한다.
-- `dags/`, `dbt/`, `site/`, `infra/`는 아직 만들지 않았다. `site/`, `infra/`는 해당 도구가 정해진 뒤 만든다.
+- `dags/`, `site/`, `infra/`는 아직 만들지 않았다. `site/`, `infra/`는 해당 도구가 정해진 뒤 만든다.
