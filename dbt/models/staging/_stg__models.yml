@@ -44,20 +44,20 @@ unit_tests:
         - {industry: beauty_salon, local_government_code: "3000000", management_number: B1, permit_date: 2000-01-01, business_name: 다미용실, business_state_code: "03", business_state_name: 폐업, closure_date: 2006-02-28, permit_cancel_date: null, lot_number_address: null, road_name_address: null, epsg_5174_x: null, epsg_5174_y: null, last_modified_at: "2006-03-01 00:00:00", data_updated_at: "2026-01-14 14:26:37"}
 
   - name: base_raw__initial_api_cleans_values
-    description: 빈 문자열은 NULL, 날짜·시각·좌표는 타입을 바꾼다. 원천에 없는 업태구분명은 NULL.
+    description: 공백을 지우고, 빈 값은 NULL, 날짜·시각·좌표는 타입을 바꾼다. 원천에 없는 업태구분명은 NULL.
     model: base_raw__initial_api
     given:
       - input: source('raw', 'initial_api')
         format: sql
         rows: |
           select
-              'pet_grooming' as industry, '3160000' as OPN_ATMY_GRP_CD, '316000004920260007' as MNG_NO,
-              '2026-12-11'::date as LCPMT_YMD, '탑앤탑 그루밍' as BPLC_NM,
-              '03' as SALS_STTS_CD, '폐업' as SALS_STTS_NM, '0000' as DTL_SALS_STTS_CD, '폐업' as DTL_SALS_STTS_NM,
-              '' as LCPMT_RTRCN_YMD, '2026-10-28' as CLSBIZ_YMD,
+              'pet_grooming' as industry, ' 3160000 ' as OPN_ATMY_GRP_CD, ' 316000004920260007 ' as MNG_NO,
+              '2026-12-11'::date as LCPMT_YMD, ' 탑앤탑 그루밍 ' as BPLC_NM,
+              ' 03 ' as SALS_STTS_CD, ' 폐업 ' as SALS_STTS_NM, ' 0000 ' as DTL_SALS_STTS_CD, ' 폐업 ' as DTL_SALS_STTS_NM,
+              '  ' as LCPMT_RTRCN_YMD, ' 2026-10-28 ' as CLSBIZ_YMD,
               '' as TCBIZ_BGNG_YMD, '' as TCBIZ_END_YMD, '' as ROBIZ_YMD,
-              '서울 지번' as LOTNO_ADDR, '서울 도로명' as ROAD_NM_ADDR,
-              '186144.880821445' as CRD_INFO_X, '443706.570673762' as CRD_INFO_Y,
+              ' 서울 지번 ' as LOTNO_ADDR, ' 서울 도로명 ' as ROAD_NM_ADDR,
+              ' 186144.880821445 ' as CRD_INFO_X, ' 443706.570673762 ' as CRD_INFO_Y,
               '2026-12-11 15:49:18'::timestamp as LAST_MDFCN_PNT, '2026-12-12 22:02:54'::timestamp as DAT_UPDT_PNT
           union all
           select
@@ -71,8 +71,8 @@ unit_tests:
               '2020-01-01 00:00:00'::timestamp, '2026-12-12 22:02:54'::timestamp
     expect:
       rows:
-        - {industry: pet_grooming, local_government_code: "3160000", management_number: "316000004920260007", permit_date: 2026-12-11, business_name: 탑앤탑 그루밍, business_state_code: "03", permit_cancel_date: null, closure_date: 2026-10-28, suspension_start_date: null, reopen_date: null, business_type_name: null, epsg_5174_x: 186144.880821445, epsg_5174_y: 443706.570673762, last_modified_at: "2026-12-11 15:49:18", data_updated_at: "2026-12-12 22:02:54"}
-        - {industry: pet_grooming, local_government_code: "3160000", management_number: "316000004920260008", permit_date: 2020-01-01, business_name: 나미용, business_state_code: "01", permit_cancel_date: null, closure_date: null, suspension_start_date: 2025-09-09, reopen_date: 2024-02-02, business_type_name: null, epsg_5174_x: null, epsg_5174_y: null, last_modified_at: "2020-01-01 00:00:00", data_updated_at: "2026-12-12 22:02:54"}
+        - {industry: pet_grooming, local_government_code: "3160000", management_number: "316000004920260007", permit_date: 2026-12-11, business_name: 탑앤탑 그루밍, business_state_code: "03", business_state_name: 폐업, detail_business_state_code: "0000", lot_number_address: 서울 지번, road_name_address: 서울 도로명, permit_cancel_date: null, closure_date: 2026-10-28, suspension_start_date: null, reopen_date: null, business_type_name: null, epsg_5174_x: 186144.880821445, epsg_5174_y: 443706.570673762, last_modified_at: "2026-12-11 15:49:18", data_updated_at: "2026-12-12 22:02:54"}
+        - {industry: pet_grooming, local_government_code: "3160000", management_number: "316000004920260008", permit_date: 2020-01-01, business_name: 나미용, business_state_code: "01", business_state_name: 영업/정상, detail_business_state_code: "0000", lot_number_address: 서울 지번2, road_name_address: 서울 도로명2, permit_cancel_date: null, closure_date: null, suspension_start_date: 2025-09-09, reopen_date: 2024-02-02, business_type_name: null, epsg_5174_x: null, epsg_5174_y: null, last_modified_at: "2020-01-01 00:00:00", data_updated_at: "2026-12-12 22:02:54"}
 
   - name: base_raw__incremental_api_cleans_values
     description: 공백을 지우고, 빈 값은 NULL, 날짜·시각·좌표는 타입을 바꾼다.
