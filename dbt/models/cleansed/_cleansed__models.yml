@@ -1,0 +1,27 @@
+unit_tests:
+  - name: dim_business_key_dedups_by_three_keys
+    description: 3키가 같은 행은 한 행으로 합치고, 3키 중 하나라도 다르면 다른 사업체로 남긴다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {source: initial_csv, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+          # 관리번호만 같고 인허가일자가 다르면 다른 사업체
+          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-10, management_number: "322000001020260009"}
+    expect:
+      rows:
+        - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+        - {local_government_code: "3220000", permit_date: 2026-12-10, management_number: "322000001020260009"}
+
+  - name: dim_business_key_hashes_three_keys
+    description: business_id는 개방자치단체코드|인허가일자|관리번호를 MD5한 값이다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+    expect:
+      rows:
+        # md5('3220000|2026-12-09|322000001020260009')
+        - {business_id: 9d7d94d39007b9adc411b5ea4a981233}
