@@ -21,14 +21,18 @@ def _geocode_pair(
         road: 정규화 도로명주소.
 
     Returns:
-        마지막으로 받은 (x, y, response_code)와 그 응답 시각.
+        마지막으로 받은 (x, y, response_code)와 그 응답 시각. 도로명이 일시적
+        실패이고 지번도 실패하면 다음 실행에서 다시 요청하도록 도로명 결과.
     """
-    result = None
+    road_result = None
     if road is not None:
-        result = (*client.geocode(road), datetime.now())
-    if lot is not None and (result is None or result[2] != "0"):
-        result = (*client.geocode(lot), datetime.now())
-    return result
+        road_result = (*client.geocode(road), datetime.now())
+        if lot is None or road_result[2] == "0":
+            return road_result
+    lot_result = (*client.geocode(lot), datetime.now())
+    if lot_result[2] != "0" and road_result and road_result[2] in TRANSIENT_CODES:
+        return road_result
+    return lot_result
 
 
 def _save(con: duckdb.DuckDBPyConnection, results: list[tuple]) -> None:

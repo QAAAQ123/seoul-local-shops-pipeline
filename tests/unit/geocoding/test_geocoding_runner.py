@@ -105,11 +105,30 @@ def test_road_failure_falls_back_to_lot():
 
 
 def test_both_fail_stores_lot_result():
-    """도로명·지번 모두 실패하면 마지막 응답(지번)의 실패 코드를 저장한다."""
+    """도로명이 영구 실패하고 지번도 실패하면 마지막 응답(지번)의 실패 코드를 저장한다."""
+    con = make_con([("지번", "도로")])
+    client = FakeClient({"도로": FAIL, "지번": (None, None, "-100")})
+    run_geocoding(con, client)
+    assert results(con) == [("지번", "도로", None, None, "-100")]
+
+
+def test_road_transient_and_lot_fail_not_saved():
+    """도로명이 일시적 실패이고 지번이 실패하면 저장하지 않아 다음 실행에서 쌍 전체를 다시 요청한다."""
     con = make_con([("지번", "도로")])
     client = FakeClient({"도로": (None, None, "timeout"), "지번": FAIL})
+    assert run_geocoding(con, client) == 0
+    assert results(con) == []
+    retry = FakeClient()
+    run_geocoding(con, retry)
+    assert retry.calls == ["도로"]
+
+
+def test_road_transient_and_lot_success_saved():
+    """도로명이 일시적 실패여도 지번이 성공하면 지번 결과를 저장한다."""
+    con = make_con([("지번", "도로")])
+    client = FakeClient({"도로": (None, None, "timeout"), "지번": (126.9, 37.4, "0")})
     run_geocoding(con, client)
-    assert results(con) == [("지번", "도로", None, None, "-200")]
+    assert results(con) == [("지번", "도로", 126.9, 37.4, "0")]
 
 
 def test_no_road_requests_lot_only():
