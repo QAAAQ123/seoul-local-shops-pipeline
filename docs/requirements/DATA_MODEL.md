@@ -138,7 +138,7 @@
 | `management_number` | 관리번호 | VARCHAR | NOT NULL | | |
 
 - 해시 함수: MD5
-- 미정: `business_id` 해시 입력 규칙 (컬럼 순서, 구분자, 날짜 형식, 공백 제거, null 처리 등)
+- 해시 입력: 3개 필드를 `local_government_code` → `permit_date` → `management_number` 순서로 구분자 `|`를 넣어 concat해 MD5에 넣는다. `permit_date`는 VARCHAR로 변환한다. 공백 제거는 base 모델의 trim을 믿고 따로 하지 않는다.
 - 주석
   - 이관은 새로운(다른) 상권에서 새롭게 시작하는 것으로 보고 다른 사업체로 판단한다.
   - 이관 로직을 구현하면 (이관 사업체/전체 사업장) 비율에 비해 복잡성이 매우 커져 구현 대비 이익이 적다. 향후 정말 필요한 경우 작성한다.
