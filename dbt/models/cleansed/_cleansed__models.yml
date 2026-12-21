@@ -18,6 +18,28 @@ models:
       - name: management_number
         data_tests:
           - not_null
+  - name: dim_business_info
+    data_tests:
+      - unique:
+          description: dim_business_info PK
+          column_name: "(business_id, start_effective_date)"
+    columns:
+      - name: business_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_business_key')
+                field: business_id
+      - name: start_effective_date
+        data_tests:
+          - not_null
+      - name: industry
+        data_tests: 
+          - not_null
+      - name: business_name
+        data_tests:
+          - not_null
 
 unit_tests:
   - name: dim_business_key_dedups_by_three_keys
@@ -46,3 +68,116 @@ unit_tests:
       rows:
         # md5('3220000|2026-12-09|322000001020260009')
         - {business_id: 9d7d94d39007b9adc411b5ea4a981233}
+
+  - name: dim_business_info_keeps_last_row_per_day
+    description: 같은 사업체가 하루에 여러 행이면 그날 가장 늦은 행만 버전으로 남기고, 첫 버전 시작일은 인허가일자다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,last_modified_at
+          3000000,2020-01-01,D1,bakery,오전이름,2024-03-01 10:00:00
+          3000000,2020-01-01,D1,bakery,오후이름,2024-03-01 15:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      # 빈 칸은 NULL
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        오후이름,2020-01-01,
+
+  - name: dim_business_info_ignores_unchanged_rows
+    description: 추적 속성이 같은 행(상태만 바뀐 행 등)은 새 버전을 만들지 않고, 사업장명이 NULL인 행은 제외한다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,normalized_lot_number_address,last_modified_at
+          3000000,2020-01-01,U1,bakery,그대로,서울 지번,2024-01-01 09:00:00
+          3000000,2020-01-01,U1,bakery,그대로,서울 지번,2024-02-01 09:00:00
+          3000000,2020-01-01,N1,bakery,,서울 지번,2024-01-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        그대로,2020-01-01,
+
+  - name: dim_business_info_versions_on_industry_or_name_change
+    description: 업종이나 사업장명이 바뀌면 새 버전을 만들고, 이전 버전의 종료일은 새 버전의 시작일이다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,last_modified_at
+          3000000,2020-01-01,C1,bakery,이름A,2024-01-01 09:00:00
+          3000000,2020-01-01,C1,bakery,이름B,2024-06-01 09:00:00
+          3000000,2020-01-01,C2,bakery,업종변경,2024-01-01 09:00:00
+          3000000,2020-01-01,C2,rest_cafe,업종변경,2024-07-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,industry,start_effective_date,end_effective_date
+        이름A,bakery,2020-01-01,2024-06-01
+        이름B,bakery,2024-06-01,
+        업종변경,bakery,2020-01-01,2024-07-01
+        업종변경,rest_cafe,2024-07-01,
+
+  - name: dim_business_info_versions_on_address_rules
+    description: 지번·도로명·x·y가 모두 바뀌거나 주소가 추가되면 새 버전을 만들고, 좌표만 바뀌면 만들지 않는다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y,last_modified_at
+          3000000,2020-01-01,A1,bakery,전부변경,지번1,도로명1,127.0,37.0,2024-01-01 09:00:00
+          3000000,2020-01-01,A1,bakery,전부변경,지번2,도로명2,127.1,37.1,2024-05-01 09:00:00
+          3000000,2020-01-01,A2,bakery,좌표만변경,지번1,도로명1,127.0,37.0,2024-01-01 09:00:00
+          3000000,2020-01-01,A2,bakery,좌표만변경,지번1,도로명1,127.5,37.5,2024-05-01 09:00:00
+          3000000,2020-01-01,A3,bakery,도로명추가,지번1,,127.0,37.0,2024-01-01 09:00:00
+          3000000,2020-01-01,A3,bakery,도로명추가,지번1,도로명1,127.0,37.0,2024-05-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,road_name_address,x,start_effective_date,end_effective_date
+        전부변경,도로명1,127.0,2020-01-01,2024-05-01
+        전부변경,도로명2,127.1,2024-05-01,
+        좌표만변경,도로명1,127.0,2020-01-01,
+        도로명추가,,127.0,2020-01-01,2024-05-01
+        도로명추가,도로명1,127.0,2024-05-01,
+
+  - name: dim_business_info_fills_coordinates_from_geocoding
+    description: 원천 좌표가 없으면 지오코딩 성공 좌표로 채우고, 실패했거나 원천 좌표가 있으면 지오코딩 좌표를 쓰지 않는다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y,last_modified_at
+          3000000,2020-01-01,G1,bakery,지오성공,지번1,도로명1,,,2024-01-01 09:00:00
+          3000000,2020-01-01,G2,bakery,지오실패,지번2,,,,2024-01-01 09:00:00
+          3000000,2020-01-01,G3,bakery,원천좌표,지번3,도로명3,127.3,37.3,2024-01-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        format: csv
+        rows: |
+          normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y,response_code
+          지번1,도로명1,127.2,37.2,0
+          지번2,,,,-100
+          지번3,도로명3,99.0,99.0,0
+    expect:
+      format: csv
+      rows: |
+        business_name,x,y
+        지오성공,127.2,37.2
+        지오실패,,
+        원천좌표,127.3,37.3
