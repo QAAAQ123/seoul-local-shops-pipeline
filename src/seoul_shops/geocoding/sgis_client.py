@@ -71,7 +71,10 @@ class SGISClient:
         raise RuntimeError(f"SGIS 토큰 발급 실패 ({1 + TOKEN_RETRIES}회)")
 
     def geocode(self, address: str) -> tuple[float | None, float | None, str]:
-        """주소 1건을 지오코딩한다. 실패해도 재요청하거나 예외를 내지 않는다.
+        """주소 1건을 지오코딩한다.
+
+        -401(토큰 오류)이면 토큰을 재발급해 1번 재요청한다. 그 외 실패는
+        재요청하거나 예외를 내지 않는다.
 
         Args:
             address: 주소.
@@ -86,6 +89,21 @@ class SGISClient:
         """
         if not self._is_token_valid():
             self._issue_token()
+        result = self._request(address)
+        if result[2] == "-401":
+            self._issue_token()
+            result = self._request(address)
+        return result
+
+    def _request(self, address: str) -> tuple[float | None, float | None, str]:
+        """현재 토큰으로 지오코딩 요청을 1번 보낸다.
+
+        Args:
+            address: 주소.
+
+        Returns:
+            geocode와 같은 (x, y, 응답 코드).
+        """
         self._request_count += 1
         try:
             resp = requests.get(

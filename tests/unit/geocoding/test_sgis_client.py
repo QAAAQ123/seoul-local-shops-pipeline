@@ -192,6 +192,31 @@ def test_geocode_failure_returns_code_without_retry(client, result, expected):
     assert get.call_count == 1
 
 
+def test_geocode_reissues_token_on_401_and_retries(client):
+    """-401(토큰 오류)이면 토큰을 1번 재발급하고 새 토큰으로 1번 재요청한다."""
+    resps = [response({"errCd": -401}), token_ok("NEW"), geo_ok()]
+    with (
+        patch("requests.get", side_effect=resps) as get,
+        patch.object(client, "_issue_token", wraps=client._issue_token) as issue,
+    ):
+        assert client.geocode("서울 중구") == (126.97, 37.56, "0")
+    assert issue.call_count == 1
+    assert get.call_args.kwargs["params"]["accessToken"] == "NEW"
+    assert client.request_count == 2
+
+
+def test_geocode_returns_401_when_retry_fails(client):
+    """재발급 후 재요청도 -401이면 더 요청하지 않고 "-401"을 돌려준다."""
+    resps = [response({"errCd": -401}), token_ok("NEW"), response({"errCd": -401})]
+    with (
+        patch("requests.get", side_effect=resps),
+        patch.object(client, "_issue_token", wraps=client._issue_token) as issue,
+    ):
+        assert client.geocode("서울 중구") == (None, None, "-401")
+    assert issue.call_count == 1
+    assert client.request_count == 2
+
+
 def test_request_count_counts_only_geocoding(now):
     """요청 횟수는 지오코딩 요청만 세고(실패 포함) 토큰 발급 요청은 세지 않는다."""
     c = SGISClient("KEY", "SECRET")
