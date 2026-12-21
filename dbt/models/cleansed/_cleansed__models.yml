@@ -1,3 +1,24 @@
+models:
+  - name: dim_business_key
+    data_tests:
+      # 3키 조합 UNIQUE. dbt_utils 없이 행 값(row)으로 묶어 검사한다
+      - unique:
+          column_name: "(local_government_code, permit_date, management_number)"
+    columns:
+      - name: business_id
+        data_tests:
+          - unique
+          - not_null
+      - name: local_government_code
+        data_tests:
+          - not_null
+      - name: permit_date
+        data_tests:
+          - not_null
+      - name: management_number
+        data_tests:
+          - not_null
+
 unit_tests:
   - name: dim_business_key_dedups_by_three_keys
     description: 3키가 같은 행은 한 행으로 합치고, 3키 중 하나라도 다르면 다른 사업체로 남긴다.
