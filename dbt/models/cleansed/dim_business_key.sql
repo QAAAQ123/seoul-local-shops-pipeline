@@ -8,4 +8,5 @@ select
 from (
     select distinct local_government_code, permit_date, management_number
     from {{ ref('stg_businesses') }}
+    where business_name is not null
 )

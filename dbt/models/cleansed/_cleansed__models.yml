@@ -48,10 +48,10 @@ unit_tests:
     given:
       - input: ref('stg_businesses')
         rows:
-          - {source: initial_csv, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
-          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+          - {source: initial_csv, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009", business_name: 이름}
+          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009", business_name: 이름}
           # 관리번호만 같고 인허가일자가 다르면 다른 사업체
-          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-10, management_number: "322000001020260009"}
+          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-10, management_number: "322000001020260009", business_name: 이름}
     expect:
       rows:
         - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
@@ -63,11 +63,27 @@ unit_tests:
     given:
       - input: ref('stg_businesses')
         rows:
-          - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+          - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009", business_name: 이름}
     expect:
       rows:
         # md5('3220000|2026-12-09|322000001020260009')
         - {business_id: 9d7d94d39007b9adc411b5ea4a981233}
+
+  - name: dim_business_key_excludes_null_business_name
+    description: 사업장명이 모든 행에서 NULL인 사업체는 제외하고, 한 행이라도 있으면 남긴다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K1", business_name: 이름}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: null}
+          # 한 행만 NULL이면 남는다
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K3", business_name: null}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K3", business_name: 이름}
+    expect:
+      rows:
+        - {management_number: "K1"}
+        - {management_number: "K3"}
 
   - name: dim_business_info_keeps_last_row_per_day
     description: 같은 사업체가 하루에 여러 행이면 그날 가장 늦은 행만 버전으로 남기고, 첫 버전 시작일은 인허가일자다.
