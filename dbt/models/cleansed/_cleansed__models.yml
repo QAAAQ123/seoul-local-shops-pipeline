@@ -40,6 +40,44 @@ models:
       - name: business_name
         data_tests:
           - not_null
+  - name: fact_state_change
+    data_tests:
+      - unique:
+          description: fact_state_change PK
+          column_name: "(business_id, change_date, business_state_code)"
+      - relationships:
+          description: dim_business_info 복합 FK
+          arguments:
+            to: ref('dim_business_info')
+            field: "(business_id, start_effective_date)"
+          column_name: "(business_id, start_effective_date)"
+    columns:
+      - name: business_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_business_key')
+                field: business_id
+      - name: change_date
+        data_tests:
+          - not_null
+      - name: business_state_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: business_state_code
+      - name: prev_business_state_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: business_state_code
+      - name: start_effective_date
+        data_tests:
+          - not_null
 
 unit_tests:
   - name: dim_business_key_dedups_by_three_keys
@@ -197,3 +235,92 @@ unit_tests:
         지오성공,127.2,37.2
         지오실패,,
         원천좌표,127.3,37.3
+
+  - name: fact_state_change_reconstructs_events_from_dates
+    description: 한 행의 날짜 필드를 상태별 사건으로 펼친다(개업=인허가, 휴업=휴업시작, 영업 재개=재개업, 폐업, 말소=인허가취소).
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,reopen_date,closure_date,permit_cancel_date,last_modified_at
+          3000000,2020-01-01,E1,이름,03,2021-01-01,2021-03-01,2022-01-01,,2022-01-02 09:00:00
+          3000000,2020-01-01,E2,이름,04,,,,2023-01-01,2023-01-02 09:00:00
+      - input: ref('dim_business_info')
+        format: csv
+        rows: |
+          business_id,start_effective_date,end_effective_date
+          f3e83e3f28a388b18642837109eb0b34,2020-01-01,
+          9eafb1d7bd0d9d322449b04f8258618f,2020-01-01,
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2021-01-01,02,01
+        2021-03-01,01,02
+        2022-01-01,03,01
+        2020-01-01,01,
+        2023-01-01,04,01
+
+  - name: fact_state_change_keeps_only_changes
+    description: 여러 행에 반복된 사건은 하나로 합치고, 직전과 같은 상태(휴업 없는 재개업 등)는 남기지 않으며, 미분류(05)·사업장명 NULL 행은 제외한다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,reopen_date,closure_date,last_modified_at
+          3000000,2020-01-01,K1,이름,01,2021-01-01,,2021-01-02 09:00:00
+          3000000,2020-01-01,K1,이름,03,2021-01-01,2022-01-01,2022-01-02 09:00:00
+          3000000,2020-01-01,K1,이름,05,,2023-01-01,2023-01-02 09:00:00
+          3000000,2020-01-01,K1,,03,,2024-01-01,2024-01-02 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2022-01-01,03,01
+
+  - name: fact_state_change_links_effective_info_version
+    description: start_effective_date는 change_date가 [유효 시작일, 유효 종료일) 안에 드는 dim_business_info 행의 시작일이다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,closure_date,last_modified_at
+          3000000,2020-01-01,V1,이름,03,2024-03-01,2024-06-01,2024-06-02 09:00:00
+      - input: ref('dim_business_info')
+        format: csv
+        rows: |
+          business_id,start_effective_date,end_effective_date
+          72bdeff942382cf028b4a1605d399608,2020-01-01,2024-06-01
+          72bdeff942382cf028b4a1605d399608,2024-06-01,
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,start_effective_date
+        2020-01-01,01,2020-01-01
+        2024-03-01,02,2020-01-01
+        2024-06-01,03,2024-06-01
+
+  - name: fact_state_change_excludes_events_before_permit
+    description: 인허가일자보다 이른 사건은 원천 오류로 보고 제외한다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,permit_cancel_date,last_modified_at
+          3000000,2020-01-01,P1,이름,04,2019-06-01,2021-01-01,2021-01-02 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2021-01-01,04,01
