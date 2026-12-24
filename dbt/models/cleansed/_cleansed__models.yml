@@ -356,3 +356,47 @@ unit_tests:
         change_date,business_state_code,prev_business_state_code
         2020-01-01,01,
         2021-01-01,04,01
+
+  - name: fact_state_change_falls_back_to_last_modified_date
+    description: 폐업(03)·휴업(02) 행에 해당 날짜가 비어 있으면 최종수정일자(감지일)를 변경일로 쓴다. 다른 상태 행의 빈 날짜는 사건을 만들지 않는다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,closure_date,last_modified_at
+          3000000,2020-01-01,F1,이름,03,,,2022-05-01 09:00:00
+          3000000,2020-01-01,F2,이름,02,,,2021-07-01 09:00:00
+          3000000,2020-01-01,F3,이름,01,,,2021-08-01 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2022-05-01,03,01
+        2020-01-01,01,
+        2021-07-01,02,01
+        2020-01-01,01,
+
+  - name: fact_state_change_cancel_date_prefers_closure_date
+    description: 말소(04) 행의 말소일은 폐업일자 → 인허가취소일자 → 최종수정일자(감지일) 순으로 쓰고, 폐업일자로 폐업(03) 사건을 만들지 않는다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,closure_date,permit_cancel_date,last_modified_at
+          3000000,2020-01-01,C1,이름,04,2022-03-01,,2022-03-02 09:00:00
+          3000000,2020-01-01,C2,이름,04,,,2023-04-01 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2022-03-01,04,01
+        2020-01-01,01,
+        2023-04-01,04,01

@@ -4,9 +4,21 @@ with observed_biz as (
             concat_ws('|', local_government_code, permit_date::varchar, management_number)
         ) as business_id,
         permit_date,
-        permit_cancel_date,
-        closure_date,
-        suspension_start_date,
+        -- 상태는 바뀌었는데 날짜가 비어 있으면 감지일(최종수정일자)로 대체(docs/domain/3_data_source.md)
+        -- 말소(04) 행은 말소일이 대부분 폐업일자에 있어 폐업일자 → 인허가취소일자 → 감지일 순으로 쓰고, 폐업 사건은 만들지 않는다
+        case
+            when business_state_code = '04' then coalesce(closure_date, permit_cancel_date, last_modified_at::date)
+            else permit_cancel_date
+        end as permit_cancel_date,
+        case
+            when business_state_code = '03' then coalesce(closure_date, last_modified_at::date)
+            when business_state_code = '04' then null
+            else closure_date
+        end as closure_date,
+        case
+            when business_state_code = '02' then coalesce(suspension_start_date, last_modified_at::date)
+            else suspension_start_date
+        end as suspension_start_date,
         reopen_date
     from {{ ref('stg_businesses') }}
     where 
