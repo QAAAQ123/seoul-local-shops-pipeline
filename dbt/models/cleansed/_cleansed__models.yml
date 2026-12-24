@@ -1,0 +1,402 @@
+models:
+  - name: dim_business_key
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      # 3키 조합 UNIQUE. dbt_utils 없이 행 값(row)으로 묶어 검사한다
+      - unique:
+          column_name: "(local_government_code, permit_date, management_number)"
+    columns:
+      - name: business_id
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
+      - name: local_government_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: permit_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: management_number
+        data_type: varchar
+        data_tests:
+          - not_null
+  - name: dim_business_info
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique:
+          description: dim_business_info PK
+          column_name: "(business_id, start_effective_date)"
+    columns:
+      - name: business_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_business_key')
+                field: business_id
+      - name: start_effective_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: end_effective_date
+        data_type: date
+      - name: industry
+        data_type: varchar
+        data_tests: 
+          - not_null
+      - name: business_name
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: lot_number_address
+        data_type: varchar
+      - name: road_name_address
+        data_type: varchar
+      - name: x
+        data_type: double
+      - name: y
+        data_type: double
+  - name: fact_state_change
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique:
+          description: fact_state_change PK
+          column_name: "(business_id, change_date, business_state_code)"
+      - relationships:
+          description: dim_business_info 복합 FK
+          arguments:
+            to: ref('dim_business_info')
+            field: "(business_id, start_effective_date)"
+          column_name: "(business_id, start_effective_date)"
+    columns:
+      - name: business_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_business_key')
+                field: business_id
+      - name: change_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: business_state_code
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: business_state_code
+      - name: prev_business_state_code
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: business_state_code
+      - name: start_effective_date
+        data_type: date
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: dim_business_key_dedups_by_three_keys
+    description: 3키가 같은 행은 한 행으로 합치고, 3키 중 하나라도 다르면 다른 사업체로 남긴다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {source: initial_csv, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009", business_name: 이름}
+          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009", business_name: 이름}
+          # 관리번호만 같고 인허가일자가 다르면 다른 사업체
+          - {source: incremental_api, local_government_code: "3220000", permit_date: 2026-12-10, management_number: "322000001020260009", business_name: 이름}
+    expect:
+      rows:
+        - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009"}
+        - {local_government_code: "3220000", permit_date: 2026-12-10, management_number: "322000001020260009"}
+
+  - name: dim_business_key_hashes_three_keys
+    description: business_id는 개방자치단체코드|인허가일자|관리번호를 MD5한 값이다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {local_government_code: "3220000", permit_date: 2026-12-09, management_number: "322000001020260009", business_name: 이름}
+    expect:
+      rows:
+        # md5('3220000|2026-12-09|322000001020260009')
+        - {business_id: 9d7d94d39007b9adc411b5ea4a981233}
+
+  - name: dim_business_key_excludes_null_business_name
+    description: 사업장명이 모든 행에서 NULL인 사업체는 제외하고, 한 행이라도 있으면 남긴다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K1", business_name: 이름}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: null}
+          # 한 행만 NULL이면 남는다
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K3", business_name: null}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K3", business_name: 이름}
+    expect:
+      rows:
+        - {management_number: "K1"}
+        - {management_number: "K3"}
+
+  - name: dim_business_info_keeps_last_row_per_day
+    description: 같은 사업체가 하루에 여러 행이면 그날 가장 늦은 행만 버전으로 남기고, 첫 버전 시작일은 인허가일자다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,last_modified_at
+          3000000,2020-01-01,D1,bakery,오전이름,2024-03-01 10:00:00
+          3000000,2020-01-01,D1,bakery,오후이름,2024-03-01 15:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      # 빈 칸은 NULL
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        오후이름,2020-01-01,
+
+  - name: dim_business_info_ignores_unchanged_rows
+    description: 추적 속성이 같은 행(상태만 바뀐 행 등)은 새 버전을 만들지 않고, 사업장명이 NULL인 행은 제외한다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,normalized_lot_number_address,last_modified_at
+          3000000,2020-01-01,U1,bakery,그대로,서울 지번,2024-01-01 09:00:00
+          3000000,2020-01-01,U1,bakery,그대로,서울 지번,2024-02-01 09:00:00
+          3000000,2020-01-01,N1,bakery,,서울 지번,2024-01-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        그대로,2020-01-01,
+
+  - name: dim_business_info_versions_on_industry_or_name_change
+    description: 업종이나 사업장명이 바뀌면 새 버전을 만들고, 이전 버전의 종료일은 새 버전의 시작일이다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,last_modified_at
+          3000000,2020-01-01,C1,bakery,이름A,2024-01-01 09:00:00
+          3000000,2020-01-01,C1,bakery,이름B,2024-06-01 09:00:00
+          3000000,2020-01-01,C2,bakery,업종변경,2024-01-01 09:00:00
+          3000000,2020-01-01,C2,rest_cafe,업종변경,2024-07-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,industry,start_effective_date,end_effective_date
+        이름A,bakery,2020-01-01,2024-06-01
+        이름B,bakery,2024-06-01,
+        업종변경,bakery,2020-01-01,2024-07-01
+        업종변경,rest_cafe,2024-07-01,
+
+  - name: dim_business_info_versions_on_address_rules
+    description: 지번·도로명·x·y가 모두 바뀌거나 주소가 추가되면 새 버전을 만들고, 좌표만 바뀌면 만들지 않는다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y,last_modified_at
+          3000000,2020-01-01,A1,bakery,전부변경,지번1,도로명1,127.0,37.0,2024-01-01 09:00:00
+          3000000,2020-01-01,A1,bakery,전부변경,지번2,도로명2,127.1,37.1,2024-05-01 09:00:00
+          3000000,2020-01-01,A2,bakery,좌표만변경,지번1,도로명1,127.0,37.0,2024-01-01 09:00:00
+          3000000,2020-01-01,A2,bakery,좌표만변경,지번1,도로명1,127.5,37.5,2024-05-01 09:00:00
+          3000000,2020-01-01,A3,bakery,도로명추가,지번1,,127.0,37.0,2024-01-01 09:00:00
+          3000000,2020-01-01,A3,bakery,도로명추가,지번1,도로명1,127.0,37.0,2024-05-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,road_name_address,x,start_effective_date,end_effective_date
+        전부변경,도로명1,127.0,2020-01-01,2024-05-01
+        전부변경,도로명2,127.1,2024-05-01,
+        좌표만변경,도로명1,127.0,2020-01-01,
+        도로명추가,,127.0,2020-01-01,2024-05-01
+        도로명추가,도로명1,127.0,2024-05-01,
+
+  - name: dim_business_info_fills_coordinates_from_geocoding
+    description: 원천 좌표가 없으면 지오코딩 성공 좌표로 채우고, 실패했거나 원천 좌표가 있으면 지오코딩 좌표를 쓰지 않는다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y,last_modified_at
+          3000000,2020-01-01,G1,bakery,지오성공,지번1,도로명1,,,2024-01-01 09:00:00
+          3000000,2020-01-01,G2,bakery,지오실패,지번2,,,,2024-01-01 09:00:00
+          3000000,2020-01-01,G3,bakery,원천좌표,지번3,도로명3,127.3,37.3,2024-01-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        format: csv
+        rows: |
+          normalized_lot_number_address,normalized_road_name_address,epsg_4326_x,epsg_4326_y,response_code
+          지번1,도로명1,127.2,37.2,0
+          지번2,,,,-100
+          지번3,도로명3,99.0,99.0,0
+    expect:
+      format: csv
+      rows: |
+        business_name,x,y
+        지오성공,127.2,37.2
+        지오실패,,
+        원천좌표,127.3,37.3
+
+  - name: fact_state_change_reconstructs_events_from_dates
+    description: 한 행의 날짜 필드를 상태별 사건으로 펼친다(개업=인허가, 휴업=휴업시작, 영업 재개=재개업, 폐업, 말소=인허가취소).
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,reopen_date,closure_date,permit_cancel_date,last_modified_at
+          3000000,2020-01-01,E1,이름,03,2021-01-01,2021-03-01,2022-01-01,,2022-01-02 09:00:00
+          3000000,2020-01-01,E2,이름,04,,,,2023-01-01,2023-01-02 09:00:00
+      - input: ref('dim_business_info')
+        format: csv
+        rows: |
+          business_id,start_effective_date,end_effective_date
+          f3e83e3f28a388b18642837109eb0b34,2020-01-01,
+          9eafb1d7bd0d9d322449b04f8258618f,2020-01-01,
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2021-01-01,02,01
+        2021-03-01,01,02
+        2022-01-01,03,01
+        2020-01-01,01,
+        2023-01-01,04,01
+
+  - name: fact_state_change_keeps_only_changes
+    description: 여러 행에 반복된 사건은 하나로 합치고, 직전과 같은 상태(휴업 없는 재개업 등)는 남기지 않으며, 미분류(05)·사업장명 NULL 행은 제외한다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,reopen_date,closure_date,last_modified_at
+          3000000,2020-01-01,K1,이름,01,2021-01-01,,2021-01-02 09:00:00
+          3000000,2020-01-01,K1,이름,03,2021-01-01,2022-01-01,2022-01-02 09:00:00
+          3000000,2020-01-01,K1,이름,05,,2023-01-01,2023-01-02 09:00:00
+          3000000,2020-01-01,K1,,03,,2024-01-01,2024-01-02 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2022-01-01,03,01
+
+  - name: fact_state_change_links_effective_info_version
+    description: start_effective_date는 change_date가 [유효 시작일, 유효 종료일) 안에 드는 dim_business_info 행의 시작일이다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,closure_date,last_modified_at
+          3000000,2020-01-01,V1,이름,03,2024-03-01,2024-06-01,2024-06-02 09:00:00
+      - input: ref('dim_business_info')
+        format: csv
+        rows: |
+          business_id,start_effective_date,end_effective_date
+          72bdeff942382cf028b4a1605d399608,2020-01-01,2024-06-01
+          72bdeff942382cf028b4a1605d399608,2024-06-01,
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,start_effective_date
+        2020-01-01,01,2020-01-01
+        2024-03-01,02,2020-01-01
+        2024-06-01,03,2024-06-01
+
+  - name: fact_state_change_excludes_events_before_permit
+    description: 인허가일자보다 이른 사건은 원천 오류로 보고 제외한다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,permit_cancel_date,last_modified_at
+          3000000,2020-01-01,P1,이름,04,2019-06-01,2021-01-01,2021-01-02 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2021-01-01,04,01
+
+  - name: fact_state_change_falls_back_to_last_modified_date
+    description: 폐업(03)·휴업(02) 행에 해당 날짜가 비어 있으면 최종수정일자(감지일)를 변경일로 쓴다. 다른 상태 행의 빈 날짜는 사건을 만들지 않는다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,closure_date,last_modified_at
+          3000000,2020-01-01,F1,이름,03,,,2022-05-01 09:00:00
+          3000000,2020-01-01,F2,이름,02,,,2021-07-01 09:00:00
+          3000000,2020-01-01,F3,이름,01,,,2021-08-01 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2022-05-01,03,01
+        2020-01-01,01,
+        2021-07-01,02,01
+        2020-01-01,01,
+
+  - name: fact_state_change_cancel_date_prefers_closure_date
+    description: 말소(04) 행의 말소일은 폐업일자 → 인허가취소일자 → 최종수정일자(감지일) 순으로 쓰고, 폐업일자로 폐업(03) 사건을 만들지 않는다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,closure_date,permit_cancel_date,last_modified_at
+          3000000,2020-01-01,C1,이름,04,2022-03-01,,2022-03-02 09:00:00
+          3000000,2020-01-01,C2,이름,04,,,2023-04-01 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2022-03-01,04,01
+        2020-01-01,01,
+        2023-04-01,04,01
