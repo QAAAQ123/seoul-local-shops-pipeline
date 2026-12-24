@@ -1,3 +1,6 @@
+-- view로 두면 select한 열만 파싱해 ignore_errors로 버려지는 행이 모델마다 달라진다. table로 모든 열을 한 번에 파싱해 항상 같은 행을 버린다.
+{{ config(materialized='table') }}
+
 select
     industry,
     nullif(trim("개방자치단체코드"), '')           as local_government_code,
