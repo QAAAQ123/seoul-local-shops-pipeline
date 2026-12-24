@@ -1,30 +1,41 @@
 models:
   - name: dim_business_key
+    config:
+      contract:
+        enforced: true
     data_tests:
       # 3키 조합 UNIQUE. dbt_utils 없이 행 값(row)으로 묶어 검사한다
       - unique:
           column_name: "(local_government_code, permit_date, management_number)"
     columns:
       - name: business_id
+        data_type: varchar
         data_tests:
           - unique
           - not_null
       - name: local_government_code
+        data_type: varchar
         data_tests:
           - not_null
       - name: permit_date
+        data_type: date
         data_tests:
           - not_null
       - name: management_number
+        data_type: varchar
         data_tests:
           - not_null
   - name: dim_business_info
+    config:
+      contract:
+        enforced: true
     data_tests:
       - unique:
           description: dim_business_info PK
           column_name: "(business_id, start_effective_date)"
     columns:
       - name: business_id
+        data_type: varchar
         data_tests:
           - not_null
           - relationships:
@@ -32,15 +43,31 @@ models:
                 to: ref('dim_business_key')
                 field: business_id
       - name: start_effective_date
+        data_type: date
         data_tests:
           - not_null
+      - name: end_effective_date
+        data_type: date
       - name: industry
+        data_type: varchar
         data_tests: 
           - not_null
       - name: business_name
+        data_type: varchar
         data_tests:
           - not_null
+      - name: lot_number_address
+        data_type: varchar
+      - name: road_name_address
+        data_type: varchar
+      - name: x
+        data_type: double
+      - name: y
+        data_type: double
   - name: fact_state_change
+    config:
+      contract:
+        enforced: true
     data_tests:
       - unique:
           description: fact_state_change PK
@@ -53,6 +80,7 @@ models:
           column_name: "(business_id, start_effective_date)"
     columns:
       - name: business_id
+        data_type: varchar
         data_tests:
           - not_null
           - relationships:
@@ -60,9 +88,11 @@ models:
                 to: ref('dim_business_key')
                 field: business_id
       - name: change_date
+        data_type: date
         data_tests:
           - not_null
       - name: business_state_code
+        data_type: varchar
         data_tests:
           - not_null
           - relationships:
@@ -70,12 +100,14 @@ models:
                 to: ref('dim_state')
                 field: business_state_code
       - name: prev_business_state_code
+        data_type: varchar
         data_tests:
           - relationships:
               arguments:
                 to: ref('dim_state')
                 field: business_state_code
       - name: start_effective_date
+        data_type: date
         data_tests:
           - not_null
 
