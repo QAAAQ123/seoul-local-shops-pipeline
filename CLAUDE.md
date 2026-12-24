@@ -11,6 +11,7 @@
 ## 개발 프로세스
 - CRITICAL: 새 기능 구현 시 반드시 테스트를 먼저 작성하고, 테스트가 통과하는 구현을 작성할 것 (TDD)
 - CRITICAL: 동일한 기능을 구현한다면 가장 적고 단순한 코드로 작성할 것
+- CRITICAL: 새 기능을 구현하거나 기능 수정 시 문서를 먼저 확인한 후 작성할 것(SDD)
 - 모든 함수에는 Google Docstring으로 함수 주석을 작성할 것
 - `src/seoul_shops/`의 모듈은 기능별 하위 패키지로 분리할 것
 - 검사: `uv run pytest`, `uv run ruff check`, `uv run ruff format`. 커밋 시 pre-commit이 ruff 린트·포맷을 실행한다.
