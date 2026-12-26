@@ -155,6 +155,19 @@ unit_tests:
         - {management_number: "K1"}
         - {management_number: "K3"}
 
+  - name: dim_business_key_excludes_unclassified_rows
+    description: 미분류(05) 행만 있는 사업체는 제외하고, 다른 상태 행이 하나라도 있으면 남긴다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K1", business_name: 이름, business_state_code: "05"}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "01"}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "05"}
+    expect:
+      rows:
+        - {management_number: "K2"}
+
   - name: dim_business_info_keeps_last_row_per_day
     description: 같은 사업체가 하루에 여러 행이면 그날 가장 늦은 행만 버전으로 남기고, 첫 버전 시작일은 인허가일자다.
     model: dim_business_info
@@ -192,6 +205,25 @@ unit_tests:
       rows: |
         business_name,start_effective_date,end_effective_date
         그대로,2020-01-01,
+
+  - name: dim_business_info_excludes_unclassified_rows
+    description: 미분류(05) 행은 제외한다. 05 행만 있는 사업체는 없고, 다른 상태 행도 있는 사업체는 그 행으로만 버전을 만든다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,business_state_code,last_modified_at
+          3000000,2020-01-01,X1,bakery,미분류만,05,2024-01-01 09:00:00
+          3000000,2020-01-01,X2,bakery,영업이름,01,2024-01-01 09:00:00
+          3000000,2020-01-01,X2,bakery,미분류이름,05,2024-06-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        영업이름,2020-01-01,
 
   - name: dim_business_info_versions_on_industry_or_name_change
     description: 업종이나 사업장명이 바뀌면 새 버전을 만들고, 이전 버전의 종료일은 새 버전의 시작일이다.
