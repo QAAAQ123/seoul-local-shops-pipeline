@@ -156,14 +156,14 @@ unit_tests:
         - {management_number: "K3"}
 
   - name: dim_business_key_excludes_unclassified_rows
-    description: 미분류(05) 행만 있는 사업체는 제외하고, 다른 상태 행이 하나라도 있으면 남긴다.
+    description: 미분류(05) 행만 있는 사업체는 제외하고, 05였다가 다른 상태로 돌아온 사업체는 남긴다.
     model: dim_business_key
     given:
       - input: ref('stg_businesses')
         rows:
           - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K1", business_name: 이름, business_state_code: "05"}
-          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "01"}
           - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "05"}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "01"}
     expect:
       rows:
         - {management_number: "K2"}
@@ -207,7 +207,7 @@ unit_tests:
         그대로,2020-01-01,
 
   - name: dim_business_info_excludes_unclassified_rows
-    description: 미분류(05) 행은 제외한다. 05 행만 있는 사업체는 없고, 다른 상태 행도 있는 사업체는 그 행으로만 버전을 만든다.
+    description: 미분류(05) 행은 제외한다. 05 행만 있는 사업체는 없고, 05였다가 다른 상태로 돌아온 사업체는 다른 상태 행으로만 버전을 만든다.
     model: dim_business_info
     given:
       - input: ref('stg_businesses')
@@ -215,8 +215,8 @@ unit_tests:
         rows: |
           local_government_code,permit_date,management_number,industry,business_name,business_state_code,last_modified_at
           3000000,2020-01-01,X1,bakery,미분류만,05,2024-01-01 09:00:00
-          3000000,2020-01-01,X2,bakery,영업이름,01,2024-01-01 09:00:00
-          3000000,2020-01-01,X2,bakery,미분류이름,05,2024-06-01 09:00:00
+          3000000,2020-01-01,X2,bakery,미분류이름,05,2024-01-01 09:00:00
+          3000000,2020-01-01,X2,bakery,영업이름,01,2024-06-01 09:00:00
       - input: ref('stg_geocoding_results')
         rows: []
     expect:

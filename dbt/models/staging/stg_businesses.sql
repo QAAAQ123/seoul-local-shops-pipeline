@@ -15,14 +15,15 @@ latest as (
     ) = 1
 ),
 seoul_biz as (
-    -- 최신 행의 원본 주소가 서울인 사업체의 모든 행
+    -- 최신 행의 원본 주소가 서울이고 미분류(05)가 아닌 사업체의 모든 행
     select *
     from unioned
     where (local_government_code, management_number, permit_date) in (
         select (local_government_code, management_number, permit_date)
         from latest
         where
-            not regexp_matches(addr, '(^|\|)(경기|충청|충북|충남|인천|부산|대구|대전|광주|울산|세종|강원|경상|경북|경남|전라|전북|전남|제주)')
+            business_state_code is distinct from '05'
+            and not regexp_matches(addr, '(^|\|)(경기|충청|충북|충남|인천|부산|대구|대전|광주|울산|세종|강원|경상|경북|경남|전라|전북|전남|제주)')
             and (
                 addr like '%서울%'
                 -- '서울'이 없는 주소만 구·동 이름과 비교
