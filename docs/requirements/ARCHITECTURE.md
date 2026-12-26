@@ -10,6 +10,7 @@ flowchart LR
         CSV["서울 열린데이터광장<br/>인허가 CSV"]
         API["공공데이터포털<br/>인허가 API"]
         GEO["SGIS<br/>지오코딩 API"]
+        DONG["국토교통부<br/>법정동코드 CSV"]
     end
 
     EB["EventBridge Scheduler<br/>EC2 시작"]
@@ -45,6 +46,7 @@ flowchart LR
 
     AF <--> PG
     AF --> RAW
+    DONG -->|수동 업로드| RAW
     RAW --> CH
     GEO --> TR
     CH <--> TR
