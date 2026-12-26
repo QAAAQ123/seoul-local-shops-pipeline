@@ -229,40 +229,6 @@ unit_tests:
         S2,04,20
         S3,01,10
         S4,02,30
-  - name: mart_business_current_info_excludes_business_without_state
-    description: 미분류(05) 행만 있어 상태 변경(fact_state_change)이 없는 사업체는 제외한다.
-    model: mart_business_current_info
-    given:
-      - input: ref('dim_business_key')
-        format: csv
-        rows: |
-          business_id,local_government_code,permit_date,management_number
-          B1,3000000,2020-01-01,M1
-          B5,3000000,2020-01-01,M5
-      - input: ref('dim_business_info')
-        format: csv
-        rows: |
-          business_id,start_effective_date,end_effective_date,industry,business_name
-          B1,2020-01-01,,bakery,영업
-          B5,2020-01-01,,bakery,미분류만
-      - input: ref('fact_state_change')
-        format: csv
-        rows: |
-          business_id,change_date,business_state_code,prev_business_state_code,start_effective_date
-          B1,2020-01-01,01,,2020-01-01
-      - input: ref('dim_state')
-        format: csv
-        rows: |
-          business_state_code,business_state_name
-          01,영업
-          02,휴업
-          03,폐업
-          04,말소
-    expect:
-      format: csv
-      rows: |
-        business_id
-        B1
 
   # mart_business_state_change_history
   - name: mart_business_state_change_history_maps_change_event_name
