@@ -234,3 +234,30 @@ unit_tests:
         서울특별시 강서구 방화동 829-2,서울특별시 강서구 금낭화로 287-10
         ,서울특별시 강북구 오현로12길 34
         서울특별시 강동구 천호동,
+
+  - name: stg_legal_dong_splits_seoul_names
+    description: 서울 법정동명을 구·동으로 나눈다. 없는 단계는 NULL, 같은 이름은 한 행으로 합치고 모두 폐지일 때만 폐지로 본다.
+    model: stg_legal_dong
+    given:
+      # source에 열 정의가 없어 dict 입력은 열을 추론하지 못한다 → sql 입력
+      - input: source('raw', 'legal_dong')
+        format: sql
+        rows: |
+          select '1100000000' as 법정동코드, '서울특별시' as 법정동명, '존재' as 폐지여부
+          union all select '1111000000', '서울특별시 종로구', '존재'
+          union all select '1111010100', '서울특별시 종로구 청운동', '존재'
+          union all select '1141091700', '서울특별시 서대문구 북가좌1동', '폐지'
+          union all select '1141091800', '서울특별시 서대문구 북가좌1동', '폐지'
+          union all select '1156004700', '서울특별시 영등포구 양평동', '폐지'
+          union all select '1156013400', '서울특별시 영등포구 양평동', '존재'
+          union all select '2600000000', '부산광역시', '존재'
+    expect:
+      format: csv
+      # 빈 칸은 NULL
+      rows: |
+        gu,dong,is_abolished
+        ,,false
+        종로구,,false
+        종로구,청운동,false
+        서대문구,북가좌1동,true
+        영등포구,양평동,false
