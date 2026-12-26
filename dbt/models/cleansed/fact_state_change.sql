@@ -19,7 +19,19 @@ with observed_biz as (
             when business_state_code = '02' then coalesce(suspension_start_date, last_modified_at::date)
             else suspension_start_date
         end as suspension_start_date,
-        reopen_date
+        -- 직전 행이 영업(01)이 아니었던 영업 행만 영업 재개로 본다. 직전 행이 없으면 휴업시작일자가 있을 때 휴업이었던 것으로 본다
+        case
+            when business_state_code = '01'
+                and coalesce(
+                    lag(business_state_code) over (
+                        partition by local_government_code, permit_date, management_number
+                        order by last_modified_at
+                    ),
+                    case when suspension_start_date is not null then '02' end
+                ) <> '01'
+                then coalesce(reopen_date, last_modified_at::date)
+            else reopen_date
+        end as reopen_date
     from {{ ref('stg_businesses') }}
     where 
         business_name is not null

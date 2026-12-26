@@ -30,3 +30,10 @@ sources:
                 ROBIZ_YMD: 'VARCHAR', BZSTAT_SE_NM: 'VARCHAR', LOTNO_ADDR: 'VARCHAR', ROAD_NM_ADDR: 'VARCHAR',
                 CRD_INFO_X: 'VARCHAR', CRD_INFO_Y: 'VARCHAR', LAST_MDFCN_PNT: 'VARCHAR', DAT_UPDT_PNT: 'VARCHAR'
               })
+
+      - name: legal_dong # 법정동 
+        config:
+          meta:
+            external_location: >-
+              read_csv('s3://seoul-shops-raw/reference/legal_dong/data.csv',
+              encoding = 'cp949', all_varchar = true)

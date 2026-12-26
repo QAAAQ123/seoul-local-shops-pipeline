@@ -23,7 +23,9 @@ daily_last as (
         ) as rn
     from {{ref('stg_businesses')}}
     -- 사업체명이 NULL인 곳은 cleansed 계층에 들어가지 않음
-    where business_name is not null
+    where 
+        business_name is not null
+        and business_state_code is distinct from '05'
 ),
 merged_biz_and_geo as(
     select

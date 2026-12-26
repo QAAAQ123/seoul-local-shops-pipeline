@@ -155,6 +155,19 @@ unit_tests:
         - {management_number: "K1"}
         - {management_number: "K3"}
 
+  - name: dim_business_key_excludes_unclassified_rows
+    description: 미분류(05) 행만 있는 사업체는 제외하고, 05였다가 다른 상태로 돌아온 사업체는 남긴다.
+    model: dim_business_key
+    given:
+      - input: ref('stg_businesses')
+        rows:
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K1", business_name: 이름, business_state_code: "05"}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "05"}
+          - {local_government_code: "3000000", permit_date: 2020-01-01, management_number: "K2", business_name: 이름, business_state_code: "01"}
+    expect:
+      rows:
+        - {management_number: "K2"}
+
   - name: dim_business_info_keeps_last_row_per_day
     description: 같은 사업체가 하루에 여러 행이면 그날 가장 늦은 행만 버전으로 남기고, 첫 버전 시작일은 인허가일자다.
     model: dim_business_info
@@ -192,6 +205,25 @@ unit_tests:
       rows: |
         business_name,start_effective_date,end_effective_date
         그대로,2020-01-01,
+
+  - name: dim_business_info_excludes_unclassified_rows
+    description: 미분류(05) 행은 제외한다. 05 행만 있는 사업체는 없고, 05였다가 다른 상태로 돌아온 사업체는 다른 상태 행으로만 버전을 만든다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        rows: |
+          local_government_code,permit_date,management_number,industry,business_name,business_state_code,last_modified_at
+          3000000,2020-01-01,X1,bakery,미분류만,05,2024-01-01 09:00:00
+          3000000,2020-01-01,X2,bakery,미분류이름,05,2024-01-01 09:00:00
+          3000000,2020-01-01,X2,bakery,영업이름,01,2024-06-01 09:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        영업이름,2020-01-01,
 
   - name: dim_business_info_versions_on_industry_or_name_change
     description: 업종이나 사업장명이 바뀌면 새 버전을 만들고, 이전 버전의 종료일은 새 버전의 시작일이다.
@@ -379,6 +411,42 @@ unit_tests:
         2020-01-01,01,
         2021-07-01,02,01
         2020-01-01,01,
+
+  - name: fact_state_change_reopen_falls_back_to_last_modified_date
+    description: 영업(01)으로 돌아온 행에 재개업일자가 비어 있으면 최종수정일자(감지일)를 영업 재개일로 쓴다. 계속 영업이던 행은 영업 재개로 보지 않는다.
+    model: fact_state_change
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        # R1: 휴업 행 다음에 영업 행. R2: 휴업시작일자가 남은 영업 행 하나뿐. R3: 재개업일자가 있으면 그 날짜
+        # R4: 폐업일자가 직전 영업 행의 최종수정일자보다 이르다. 영업 재개로 잡히면 안 된다
+        rows: |
+          local_government_code,permit_date,management_number,business_name,business_state_code,suspension_start_date,reopen_date,closure_date,last_modified_at
+          3000000,2020-01-01,R1,이름,02,2026-02-01,,,2026-02-02 09:00:00
+          3000000,2020-01-01,R1,이름,01,,,,2026-05-01 09:00:00
+          3000000,2020-01-01,R1,이름,01,,,,2026-06-01 09:00:00
+          3000000,2020-01-02,R2,이름,01,2023-10-23,,,2025-11-07 09:00:00
+          3000000,2020-01-03,R3,이름,02,2026-02-01,,,2026-02-02 09:00:00
+          3000000,2020-01-03,R3,이름,01,2026-02-01,2026-04-01,,2026-04-05 09:00:00
+          3000000,2020-01-04,R4,이름,01,,,,2026-03-05 09:00:00
+          3000000,2020-01-04,R4,이름,03,,,2026-03-01,2026-03-10 09:00:00
+      - input: ref('dim_business_info')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        change_date,business_state_code,prev_business_state_code
+        2020-01-01,01,
+        2026-02-01,02,01
+        2026-05-01,01,02
+        2020-01-02,01,
+        2023-10-23,02,01
+        2025-11-07,01,02
+        2020-01-03,01,
+        2026-02-01,02,01
+        2026-04-01,01,02
+        2020-01-04,01,
+        2026-03-01,03,01
 
   - name: fact_state_change_cancel_date_prefers_closure_date
     description: 말소(04) 행의 말소일은 폐업일자 → 인허가취소일자 → 최종수정일자(감지일) 순으로 쓰고, 폐업일자로 폐업(03) 사건을 만들지 않는다.

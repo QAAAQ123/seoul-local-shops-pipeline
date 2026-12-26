@@ -1,0 +1,269 @@
+models:
+  - name: mart_business_current_info
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique:
+          description: mart_business_current_info PK
+          column_name: "business_id"
+    columns:
+      - name: business_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_business_key')
+                field: business_id
+      - name: local_government_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: permit_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: management_number
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: industry
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: business_name
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: lot_number_address
+        data_type: varchar
+      - name: road_name_address
+        data_type: varchar
+      - name: x
+        data_type: double
+      - name: y
+        data_type: double
+      - name: business_state_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: business_state_name
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: survival_days
+        data_type: integer
+        data_tests:
+          - not_null
+
+  - name: mart_business_state_change_history
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique:
+          description: mart_business_state_change_history PK
+          column_name: "(business_id, change_date, business_state_code)"
+    columns:
+      - name: business_id
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: change_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: business_state_code
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: business_state_name
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: change_event_name
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['개업', '휴업', '영업 재개', '폐업', '말소']
+
+  - name: mart_business_info_change_history
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique:
+          description: mart_business_info_change_history PK
+          column_name: "(business_id, start_effective_date)"
+    columns:
+      - name: business_id
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: start_effective_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: end_effective_date
+        data_type: date
+      - name: industry
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: business_name
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: lot_number_address
+        data_type: varchar
+      - name: road_name_address
+        data_type: varchar
+      - name: x
+        data_type: double
+      - name: y
+        data_type: double
+
+unit_tests:
+  # mart_business_current_info
+  - name: mart_business_current_info_uses_current_version_and_last_state
+    description: 사업체 정보는 유효 종료일이 null인 버전이고, 상태는 마지막 상태 변경(같은 날이면 코드가 큰 상태)이며 상태명은 dim_state에서 가져온다.
+    model: mart_business_current_info
+    given:
+      - input: ref('dim_business_key')
+        format: csv
+        rows: |
+          business_id,local_government_code,permit_date,management_number
+          B1,3000000,2020-01-01,M1
+          B2,3000000,2020-01-01,M2
+          B3,3000000,2020-01-01,M3
+          B4,3000000,2020-01-01,M4
+      - input: ref('dim_business_info')
+        format: csv
+        rows: |
+          business_id,start_effective_date,end_effective_date,industry,business_name
+          B1,2020-01-01,2024-06-01,bakery,옛이름
+          B1,2024-06-01,,bakery,새이름
+          B2,2020-01-01,,clinic,휴업중
+          B3,2020-01-01,,bakery,당일폐업
+          B4,2020-01-01,,bakery,당일폐업
+      # B3·B4는 같은 날 개업·폐업. 행 순서와 관계없이 폐업이 골라지는지 보려고 순서를 반대로 둔다
+      - input: ref('fact_state_change')
+        format: csv
+        rows: |
+          business_id,change_date,business_state_code,prev_business_state_code,start_effective_date
+          B1,2020-01-01,01,,2020-01-01
+          B1,2021-01-01,02,01,2020-01-01
+          B1,2021-03-01,01,02,2020-01-01
+          B2,2020-01-01,01,,2020-01-01
+          B2,2022-01-01,02,01,2020-01-01
+          B3,2020-01-01,01,,2020-01-01
+          B3,2020-01-01,03,01,2020-01-01
+          B4,2020-01-01,03,01,2020-01-01
+          B4,2020-01-01,01,,2020-01-01
+      - input: ref('dim_state')
+        format: csv
+        rows: |
+          business_state_code,business_state_name
+          01,영업
+          02,휴업
+          03,폐업
+          04,말소
+    expect:
+      format: csv
+      rows: |
+        business_id,management_number,business_name,business_state_code,business_state_name
+        B1,M1,새이름,01,영업
+        B2,M2,휴업중,02,휴업
+        B3,M3,당일폐업,03,폐업
+        B4,M4,당일폐업,03,폐업
+  - name: mart_business_current_info_calculates_survival_days
+    description: 폐업(03)·말소(04)면 그 변경일 − 인허가일, 아니면 기준일 − 인허가일(중도절단)이다.
+    model: mart_business_current_info
+    overrides:
+      vars:
+        as_of_date: '2026-01-01'
+    given:
+      - input: ref('dim_business_key')
+        format: csv
+        rows: |
+          business_id,local_government_code,permit_date,management_number
+          S1,3000000,2020-01-01,M1
+          S2,3000000,2020-01-01,M2
+          S3,3000000,2025-12-22,M3
+          S4,3000000,2025-12-02,M4
+      - input: ref('dim_business_info')
+        format: csv
+        rows: |
+          business_id,start_effective_date,end_effective_date,industry,business_name
+          S1,2020-01-01,,clinic,폐업
+          S2,2020-01-01,,clinic,말소
+          S3,2025-12-22,,clinic,영업
+          S4,2025-12-02,,clinic,휴업
+      - input: ref('fact_state_change')
+        format: csv
+        rows: |
+          business_id,change_date,business_state_code,prev_business_state_code,start_effective_date
+          S1,2020-01-01,01,,2020-01-01
+          S1,2020-01-11,03,01,2020-01-01
+          S2,2020-01-01,01,,2020-01-01
+          S2,2020-01-21,04,01,2020-01-01
+          S3,2025-12-22,01,,2025-12-22
+          S4,2025-12-02,01,,2025-12-02
+          S4,2025-12-12,02,01,2025-12-02
+      - input: ref('dim_state')
+        format: csv
+        rows: |
+          business_state_code,business_state_name
+          01,영업
+          02,휴업
+          03,폐업
+          04,말소
+    expect:
+      format: csv
+      rows: |
+        business_id,business_state_code,survival_days
+        S1,03,10
+        S2,04,20
+        S3,01,10
+        S4,02,30
+
+  # mart_business_state_change_history
+  - name: mart_business_state_change_history_maps_change_event_name
+    description: 첫 01은 개업, 이후의 01은 직전 상태(02·03·04)와 관계없이 영업 재개, 02는 휴업, 03은 폐업, 04는 말소다.
+    model: mart_business_state_change_history
+    given:
+      - input: ref('fact_state_change')
+        format: csv
+        rows: |
+          business_id,change_date,business_state_code,prev_business_state_code,start_effective_date
+          H1,2020-01-01,01,,2020-01-01
+          H1,2021-01-01,02,01,2020-01-01
+          H1,2021-03-01,01,02,2020-01-01
+          H1,2022-01-01,03,01,2020-01-01
+          H1,2022-06-01,01,03,2020-01-01
+          H2,2020-01-01,01,,2020-01-01
+          H2,2023-01-01,04,01,2020-01-01
+          H2,2023-06-01,01,04,2020-01-01
+      - input: ref('dim_state')
+        format: csv
+        rows: |
+          business_state_code,business_state_name
+          01,영업
+          02,휴업
+          03,폐업
+          04,말소
+    expect:
+      format: csv
+      rows: |
+        business_id,change_date,business_state_code,business_state_name,change_event_name
+        H1,2020-01-01,01,영업,개업
+        H1,2021-01-01,02,휴업,휴업
+        H1,2021-03-01,01,영업,영업 재개
+        H1,2022-01-01,03,폐업,폐업
+        H1,2022-06-01,01,영업,영업 재개
+        H2,2020-01-01,01,영업,개업
+        H2,2023-01-01,04,말소,말소
+        H2,2023-06-01,01,영업,영업 재개

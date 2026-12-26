@@ -14,7 +14,10 @@ if has ruff; then
 fi
 
 if has pytest; then
-  out=$(uv run --no-sync pytest -q 2>&1)
+  # MinIO가 꺼져 있으면 integration 테스트는 건너뛴다
+  marker=()
+  curl -sf -m 2 http://localhost:9000/minio/health/live >/dev/null || marker=(-m "not integration")
+  out=$(uv run --no-sync pytest -q "${marker[@]}" 2>&1)
   rc=$?
   # 5: 수집된 테스트 없음
   if [ $rc -ne 0 ] && [ $rc -ne 5 ]; then echo "$out" | tail -30 >&2; exit 2; fi

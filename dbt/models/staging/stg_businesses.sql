@@ -6,6 +6,37 @@ with unioned as(
     union all by name
     select 'incremental_api' as source, * from {{ ref('base_raw__incremental_api') }}
 ),
+latest as (
+    select *, concat_ws('|', lot_number_address, road_name_address) as addr
+    from unioned
+    qualify row_number() over (
+        partition by local_government_code, management_number, permit_date
+        order by last_modified_at desc
+    ) = 1
+),
+seoul_biz as (
+    -- 최신 행의 원본 주소가 서울이고 미분류(05)가 아닌 사업체의 모든 행
+    select *
+    from unioned
+    where (local_government_code, management_number, permit_date) in (
+        select (local_government_code, management_number, permit_date)
+        from latest
+        where
+            business_state_code is distinct from '05'
+            and not regexp_matches(addr, '(^|\|)(경기|충청|충북|충남|인천|부산|대구|대전|광주|울산|세종|강원|경상|경북|경남|전라|전북|전남|제주)')
+            and (
+                addr like '%서울%'
+                -- '서울'이 없는 주소만 구·동 이름과 비교
+                or addr in (
+                    select addr
+                    from latest
+                    inner join {{ ref('stg_legal_dong') }}
+                        on addr like '%' || gu || '%' or addr like '%' || dong || '%'
+                    where addr not like '%서울%'
+                )
+            )
+    )
+),
 address_parsed as (
     -- 지번 주소를 공백 정리 → "N번지 M호"를 "N-M"으로 바꾼 뒤 시·구·동·번지로 나눈다. 각 부분은 없어도 된다.
     --   시: "시"로 끝나는 덩어리(또는 "서울"), 구: "구"로 끝나는 덩어리
@@ -33,7 +64,7 @@ address_parsed as (
             || '|(지하 ?|공중 ?)?(\d+(?:-\d+)?)-?(?:[ ,(]|$))?',
             ['si', 'gu', 'road', 'ug', 'no', 'ug2', 'no2']
         ) as road_parts
-    from unioned
+    from seoul_biz
 )
 
 
