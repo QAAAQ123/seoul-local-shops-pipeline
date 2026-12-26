@@ -47,6 +47,7 @@
 - 키 (파티션 표기 `이름=값`)
 	- 초기 적재: `businesses/initial/industry={업종 영어}/`. CSV·API 구분 없음. 다운로드 시각은 `_manifest.json`에 남는다
 	- 변동분·백필: `businesses/incremental/industry={업종 영어}/date=YYYY-MM-DD/`. `date`는 (데이터 포털의)수집일자 D
+	- 참조 데이터: `reference/legal_dong/`. 국토교통부 법정동코드 CSV. 수동으로 받아 올리고, 갱신하면 같은 키에 덮어쓴다
 - 객체 (키 폴더 안)
 	- CSV: `data.csv`. 원본 그대로
 	- API: `data.json`. 날짜·업종별 하나. 여러 페이지는 하나로 합치고, 변경 0건인 날은 빈 JSON
