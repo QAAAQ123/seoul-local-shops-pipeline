@@ -18,6 +18,7 @@ packages = ["src/seoul_shops"]
 
 [dependency-groups]
 dev = [
+    "apache-airflow==3.4.1",
     "notebook>=7.6.6",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
