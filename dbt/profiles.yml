@@ -11,7 +11,8 @@ seoul_shops: #dbt_project.yml의 profile 이름
         - type: s3
           key_id: "{{ env_var('S3_ACCESS_KEY', 'minioadmin') }}"
           secret: "{{ env_var('S3_SECRET_KEY', 'minioadmin') }}"
-          endpoint: localhost:9000
+          # 원래 localhost로만 접속했지만, Airflow용 경로가 생겨 MinIO 접속 경로가 2개라서 지정
+          endpoint: "{{ env_var('S3_ENDPOINT', 'localhost:9000') }}" 
           url_style: path
           use_ssl: false
           region: us-east-1

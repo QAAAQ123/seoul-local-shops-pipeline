@@ -11,8 +11,10 @@ x-airflow-common: &airflow-common       # Airflow 서비스들의 공통 설정
     # 아래 두 값은 로컬 개발용. 모든 Airflow 컨테이너가 같아야 한다
     AIRFLOW__API__SECRET_KEY: local-dev-secret-key
     AIRFLOW__API_AUTH__JWT_SECRET: local-dev-jwt-secret-0123456789-0123456789-0123456789-0123456789
+    # Python·dbt(DuckDB)가 Airflow 컨테이너 안에서 실행되므로 코드 경로와 S3 주소를 넣는다
     PYTHONPATH: /opt/airflow/src        # seoul_shops import
     S3_ENDPOINT_URL: http://minio:9000  # 컨테이너에서는 localhost가 아니라 서비스 이름
+    S3_ENDPOINT: minio:9000             # dbt용. http:// 없이 쓴다
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
