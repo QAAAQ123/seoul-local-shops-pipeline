@@ -1,6 +1,7 @@
 """SGIS 토큰 발급과 주소 1건 지오코딩(WGS84)."""
 
 import time
+import os
 
 import requests
 
@@ -16,15 +17,10 @@ class SGISClient:
     ACCESS_TOKEN_URL = "https://sgisapi.mods.go.kr/OpenAPI3/auth/authentication.json"
     GEOCODING_URL = "https://sgisapi.mods.go.kr/OpenAPI3/addr/geocodewgs84.json"
 
-    def __init__(self, consumer_key: str, consumer_secret: str) -> None:
-        """클라이언트를 만든다. 토큰은 첫 지오코딩 때 발급한다.
-
-        Args:
-            consumer_key: SGIS 서비스 ID.
-            consumer_secret: SGIS 보안 키.
-        """
-        self.consumer_key = consumer_key
-        self.consumer_secret = consumer_secret
+    def __init__(self) -> None:
+        """클라이언트를 만든다. 토큰은 첫 지오코딩 때 발급한다."""
+        self.consumer_key = os.environ["SGIS_SERVICE_ID"]
+        self.consumer_secret = os.environ["SGIS_SERVICE_SECRET"]
         self._token: str | None = None
         self._expires_at_ms = 0
         self._request_count = 0
