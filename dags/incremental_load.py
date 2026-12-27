@@ -9,7 +9,7 @@ import pendulum
 @dag(
     schedule="0 9 * * *",
     start_date=pendulum.datetime(2026, 12, 27, tz="Asia/Seoul"),
-    catchup=False,
+    catchup=True,  # 밀린 날짜의 변동분도 빠짐없이 적재
     max_active_runs=1,
 )
 def incremental_load():

@@ -30,11 +30,11 @@ def test_initial_load(dagbag):
 
 
 def test_incremental_load(dagbag):
-    """incremental_load는 매일 한국 시간 9시에 실행되고 증분 적재 task가 있다."""
+    """incremental_load는 매일 한국 시간 9시에 실행되고, 밀린 날짜도 실행한다."""
     dag = dagbag.dags["incremental_load"]
     assert dag.schedule == "0 9 * * *"
     assert dag.timezone.name == "Asia/Seoul"
-    assert dag.catchup is False
+    assert dag.catchup is True
     assert dag.task_ids == ["load_incremental"]
 
 
