@@ -3,6 +3,8 @@ from datetime import UTC, date, datetime
 import pytest
 from airflow.dag_processing.dagbag import DagBag
 
+from seoul_shops.common.industries import INDUSTRIES
+
 
 @pytest.fixture(scope="module")
 def dagbag():
@@ -15,13 +17,6 @@ def test_import(dagbag):
     assert dagbag.import_errors == {}
 
 
-def test_hello(dagbag):
-    dag = dagbag.dags["hello"]
-    assert dag.schedule is None
-    assert set(dag.task_ids) == {"make_message", "print_message"}
-    assert dag.get_task("print_message").upstream_task_ids == {"make_message"}
-
-
 def test_initial_load(dagbag):
     """initial_load는 수동 실행이고 CSV·API 적재 task가 있다."""
     dag = dagbag.dags["initial_load"]
@@ -29,46 +24,78 @@ def test_initial_load(dagbag):
     assert set(dag.task_ids) == {"load_csv", "load_api"}
 
 
-def test_incremental_load(dagbag):
-    """incremental_load는 매일 한국 시간 9시에 실행되고, 밀린 날짜도 실행한다."""
-    dag = dagbag.dags["incremental_load"]
+def test_daily_pipeline(dagbag):
+    """daily_pipeline은 매일 한국 시간 9시에 실행되고, 밀린 날짜도 실행하며, 수집부터 내보내기까지 순서대로 잇는다."""
+    dag = dagbag.dags["daily_pipeline"]
     assert dag.schedule == "0 9 * * *"
     assert dag.timezone.name == "Asia/Seoul"
     assert dag.catchup is True
-    assert dag.task_ids == ["load_incremental"]
+    assert {t.task_id: t.upstream_task_ids for t in dag.tasks} == {
+        "load_incremental": set(),
+        "dbt_staging_before_geocoding": {"load_incremental"},
+        "geocoding": {"dbt_staging_before_geocoding"},
+        "dbt_staging_after_geocoding": {"geocoding"},
+        "dbt_cleansed": {"dbt_staging_after_geocoding"},
+        "dbt_mart": {"dbt_cleansed"},
+        "export_mart": {"dbt_mart"},
+    }
 
 
-def test_incremental_load_collected_date(dagbag, monkeypatch):
-    """load_incremental은 실행 기준일의 전날을 수집일자로 넘긴다."""
-    load = dagbag.dags["incremental_load"].get_task("load_incremental").python_callable
-    dates = []
+def test_load_incremental_industries(dagbag):
+    """load_incremental은 업종마다 task를 하나씩 만든다."""
+    load = dagbag.dags["daily_pipeline"].get_task("load_incremental")
+    assert load.op_kwargs_expand_input.value == {"industry": list(INDUSTRIES)}
+
+
+def test_load_incremental_args(dagbag, monkeypatch):
+    """load_incremental은 실행 기준일의 전날과 맡은 업종 하나만 넘긴다."""
+    load = dagbag.dags["daily_pipeline"].get_task("load_incremental").python_callable
+    calls = []
     monkeypatch.setitem(load.__globals__, "get_client", lambda: None)
     monkeypatch.setitem(
-        load.__globals__, "run_history", lambda client, d: dates.append(d) or {}
+        load.__globals__,
+        "run_history",
+        lambda client, *args: calls.append(args) or {},
     )
-    load(logical_date=datetime(2026, 12, 28, tzinfo=UTC))
-    assert dates == [date(2026, 12, 27)]
+    load("pharmacy", logical_date=datetime(2026, 12, 28, tzinfo=UTC))
+    assert calls == [(date(2026, 12, 27), ["pharmacy"])]
+
+
+def test_geocoding_args(dagbag, monkeypatch):
+    """geocoding은 DW 파일 연결과 SGIS 클라이언트를 run_geocoding에 넘긴다."""
+    geocoding = dagbag.dags["daily_pipeline"].get_task("geocoding").python_callable
+    calls = []
+    monkeypatch.setattr("duckdb.connect", lambda path: path)
+    monkeypatch.setitem(geocoding.__globals__, "SGISClient", lambda: "client")
+    monkeypatch.setitem(
+        geocoding.__globals__, "run_geocoding", lambda *args: calls.append(args)
+    )
+    geocoding()
+    assert calls == [("/opt/airflow/dbt/seoul_shops.duckdb", "client")]
 
 
 @pytest.mark.parametrize(
-    "dag_id, task_id, runner",
+    "dag_id, task_id, runner, kwargs",
     [
-        ("initial_load", "load_csv", "run_csv"),
-        ("initial_load", "load_api", "run_api"),
-        ("incremental_load", "load_incremental", "run_history"),
+        ("initial_load", "load_csv", "run_csv", {}),
+        ("initial_load", "load_api", "run_api", {}),
+        (
+            "daily_pipeline",
+            "load_incremental",
+            "run_history",
+            {
+                "industry": "pharmacy",
+                "logical_date": datetime(2026, 12, 28, tzinfo=UTC),
+            },
+        ),
     ],
 )
-def test_load_failure(dagbag, monkeypatch, dag_id, task_id, runner):
+def test_load_failure(dagbag, monkeypatch, dag_id, task_id, runner, kwargs):
     """실패한 업종이 있으면 task가 오류를 낸다."""
     load = dagbag.dags[dag_id].get_task(task_id).python_callable
     monkeypatch.setitem(load.__globals__, "get_client", lambda: None)
     monkeypatch.setitem(
         load.__globals__, runner, lambda *args: {"pharmacy": ValueError("실패")}
-    )
-    kwargs = (
-        {"logical_date": datetime(2026, 12, 28, tzinfo=UTC)}
-        if task_id == "load_incremental"
-        else {}
     )
     with pytest.raises(RuntimeError, match="pharmacy"):
         load(**kwargs)
