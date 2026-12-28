@@ -81,4 +81,4 @@ phases/               # harness step 기록
 ```
 - DAG는 실행 순서만 정의하고 로직은 `src/seoul_shops`를 호출한다. Airflow 없이 테스트하기 위해서다.
 - `src/seoul_shops`는 `pyproject.toml`에 패키지로 등록한다.
-- `dags/`, `site/`, `infra/`는 아직 만들지 않았다. `site/`, `infra/`는 해당 도구가 정해진 뒤 만든다.
+- `site/`, `infra/`는 아직 만들지 않았다. 해당 도구가 정해진 뒤 만든다.
