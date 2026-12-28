@@ -5,7 +5,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from seoul_shops.extract.extract_api import extract_api, extract_history
+from seoul_shops.extract.extract_api import (
+    RETRY_WAITS,
+    extract_api,
+    extract_history,
+)
 
 SECRET = "SECRET-KEY-123"
 KEY = "businesses/initial/industry=pharmacy/data.json"
@@ -45,26 +49,41 @@ def response(data, status=200):
     return resp
 
 
+ROWS = [{"MNG_NO": str(i)} for i in range(250)]
+PAGES = [page(250, ROWS[i : i + 100]) for i in (0, 100, 200)]
+NOT_JSON = requests.JSONDecodeError("Expecting value", f"<xml>{SECRET}</xml>", 0)
+GATEWAY = {
+    "OpenAPI_ServiceResponse": {
+        "cmmMsgHeader": {
+            "errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
+            "returnAuthMsg": "등록되지 않은 서비스키",
+            "returnReasonCode": "30",
+        }
+    }
+}
+
+
 @pytest.fixture(autouse=True)
 def api_key(monkeypatch):
     monkeypatch.setenv("DATA_GO_KR_API_KEY", SECRET)
 
 
+@pytest.fixture(autouse=True)
+def sleep():
+    """재시도 대기를 실제로 기다리지 않게 한다."""
+    with patch("time.sleep") as mock:
+        yield mock
+
+
 def test_pages_merged_into_one_array():
     """여러 페이지를 순서대로 받아 하나의 배열로 저장하고, manifest에 행 수·바이트·페이지 수를 기록한다."""
     client = FakeClient()
-    pages = [
-        page(250, [{"MNG_NO": str(i)} for i in range(100)]),
-        page(250, [{"MNG_NO": str(i)} for i in range(100, 200)]),
-        page(250, [{"MNG_NO": str(i)} for i in range(200, 250)]),
-    ]
-    with patch("requests.get", side_effect=pages) as get:
+    with patch("requests.get", side_effect=PAGES) as get:
         key = extract_api(client, "pharmacy")
     assert key == KEY
     assert get.call_count == 3
     assert [c.kwargs["params"]["pageNo"] for c in get.call_args_list] == [1, 2, 3]
-    rows = json.loads(client.objects[KEY])
-    assert [r["MNG_NO"] for r in rows] == [str(i) for i in range(250)]
+    assert json.loads(client.objects[KEY]) == ROWS
     manifest = json.loads(client.objects[MANIFEST_KEY])
     assert manifest["row_count"] == 250
     assert manifest["bytes"] == len(client.objects[KEY])
@@ -81,9 +100,10 @@ def test_single_item_dict_becomes_list_and_korean_kept():
 
 
 def test_info_queries_seoul_all_without_date_condition():
-    """/info는 서울 전체 조건(6110000_ALL)만 걸고 날짜 조건 없이 100건씩 JSON으로 요청한다."""
-    with patch("requests.get", return_value=page(0, None)) as get:
-        extract_api(FakeClient(), "pharmacy")
+    """/info는 날짜 없이 서울 전체 조건만 걸어 100건씩 JSON으로 요청하고, 조건·URL을 manifest에 키 노출 없이 저장한다."""
+    client = FakeClient()
+    with patch("requests.get", return_value=page(1, [{"a": 1}])) as get:
+        extract_api(client, "pharmacy")
     params = get.call_args.kwargs["params"]
     assert params["cond[OPN_ATMY_GRP_CD::EQ]"] == "6110000_ALL"
     assert not any("DAT_UPDT_PNT" in k or "BASE_DATE" in k for k in params)
@@ -91,6 +111,10 @@ def test_info_queries_seoul_all_without_date_condition():
     assert params["returnType"] == "json"
     assert get.call_args.kwargs["timeout"]
     assert get.call_args.args[0].endswith("/1741000/pharmacies/info")
+    manifest = json.loads(client.objects[MANIFEST_KEY])
+    assert manifest["conditions"] == {"OPN_ATMY_GRP_CD::EQ": "6110000_ALL"}
+    assert manifest["source_url"].endswith("/pharmacies/info")
+    assert all(SECRET.encode() not in v for v in client.objects.values())
 
 
 def test_history_queries_collected_date_and_stores_incremental_key():
@@ -112,107 +136,82 @@ def test_history_queries_collected_date_and_stores_incremental_key():
     assert all(SECRET.encode() not in v for v in client.objects.values())
 
 
-def test_secret_not_in_stored_objects():
-    """저장한 데이터·manifest에 API 키가 들어가지 않고, manifest에 조건과 원천 URL을 기록한다."""
+@pytest.mark.parametrize(
+    "failure",
+    [
+        requests.ConnectionError("끊김"),
+        response({"response": {"header": {"resultCode": "05"}}}, status=503),
+        response(NOT_JSON, status=502),
+        response({"response": {"header": {"resultCode": "23"}}}, status=429),
+    ],
+    ids=["connection_error", "service_timeout", "non_json_5xx", "per_second_limit"],
+)
+def test_retries_only_failed_page(sleep, failure):
+    """일시적인 오류가 난 페이지만 다시 요청하고, 이미 받은 페이지는 다시 받지 않는다."""
     client = FakeClient()
-    with patch("requests.get", return_value=page(1, [{"a": 1}])):
+    responses = [PAGES[0], failure, failure, *PAGES[1:]]
+    with patch("requests.get", side_effect=responses) as get:
         extract_api(client, "pharmacy")
-    assert all(SECRET.encode() not in v for v in client.objects.values())
-    manifest = json.loads(client.objects[MANIFEST_KEY])
-    assert manifest["conditions"] == {"OPN_ATMY_GRP_CD::EQ": "6110000_ALL"}
-    assert manifest["source_url"].endswith("/pharmacies/info")
+    assert [c.kwargs["params"]["pageNo"] for c in get.call_args_list] == [1, 2, 2, 2, 3]
+    assert [c.args[0] for c in sleep.call_args_list] == list(RETRY_WAITS[:2])
+    assert json.loads(client.objects[KEY]) == ROWS
 
 
-def test_midway_failure_writes_nothing():
-    """페이지 수집 중간에 실패하면 아무것도 저장하지 않고 RuntimeError를 낸다."""
+@pytest.mark.parametrize(
+    ("responses", "message"),
+    [
+        ([PAGES[0]] + [requests.ConnectionError("끊김")] * 4, "ConnectionError"),
+        ([response(NOT_JSON, 500)] * 4, "응답 형식 오류: pharmacy (HTTP 500)"),
+        ([response(NOT_JSON, 403)], "응답 형식 오류: pharmacy (HTTP 403)"),
+        ([PAGES[0], page(250, None), PAGES[2]], "150/250"),
+        (
+            [response(GATEWAY, 403)],
+            "HTTP 403, resultCode=30, SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
+        ),
+        (
+            [page(0, None, code="22")],
+            "HTTP 200, resultCode=22, LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"
+            ") API 서비스의 일일 호출 허용량을 초과",
+        ),
+        (
+            [page(0, None, code="99")],
+            "HTTP 200, resultCode=99, UNKNOWN_ERROR) 알 수 없는 코드",
+        ),
+        ([response({})], "API 오류 응답: pharmacy"),
+        (
+            [response({"response": {"body": {"totalCount": 0}}})],
+            "API 오류 응답: pharmacy",
+        ),
+        (
+            [response({"response": {"header": {"resultCode": "0"}}})],
+            "API 오류 응답: pharmacy",
+        ),
+    ],
+    ids=[
+        "midway_connection_error",
+        "non_json_5xx",
+        "non_json_4xx",
+        "missing_rows",
+        "gateway_error",
+        "daily_limit",
+        "unknown_code",
+        "no_response",
+        "no_header",
+        "no_body",
+    ],
+)
+def test_failure_raises_and_writes_nothing(responses, message):
+    """실패하면 정해진 횟수만 요청하고, 키 노출 없이 원인을 담은 RuntimeError를 내며, 아무것도 저장하지 않는다."""
     client = FakeClient()
-    first = page(250, [{"a": 1}] * 100)
     with (
-        patch("requests.get", side_effect=[first, requests.ConnectionError("끊김")]),
-        pytest.raises(RuntimeError),
+        patch("requests.get", side_effect=responses) as get,
+        pytest.raises(RuntimeError) as exc,
     ):
         extract_api(client, "pharmacy")
-    assert client.objects == {}
-
-
-def test_non_json_response_raises_with_http_status_without_secret():
-    """JSON이 아닌 응답이면 HTTP 상태를 담고 키는 노출하지 않는 RuntimeError를 낸다."""
-    err = requests.JSONDecodeError("Expecting value", f"<xml>{SECRET}</xml>", 0)
-    resp = response(err, status=500)
-    with patch("requests.get", return_value=resp), pytest.raises(RuntimeError) as exc:
-        extract_api(FakeClient(), "pharmacy")
-    assert "응답 형식 오류" in str(exc.value)
-    assert "HTTP 500" in str(exc.value)
+    assert get.call_count == len(responses)
+    assert message in str(exc.value)
     assert SECRET not in str(exc.value)
     assert exc.value.__cause__ is None
-
-
-def test_gateway_error_shows_http_status_and_code():
-    """게이트웨이 에러 응답이면 HTTP 상태·사유 코드·에러명을 담은 RuntimeError를 내고 아무것도 저장하지 않는다."""
-    gateway = {
-        "OpenAPI_ServiceResponse": {
-            "cmmMsgHeader": {
-                "errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
-                "returnAuthMsg": "등록되지 않은 서비스키",
-                "returnReasonCode": "30",
-            }
-        }
-    }
-    client = FakeClient()
-    with (
-        patch("requests.get", return_value=response(gateway, status=403)),
-        pytest.raises(RuntimeError) as exc,
-    ):
-        extract_api(client, "pharmacy")
-    msg = str(exc.value)
-    assert "HTTP 403" in msg
-    assert "resultCode=30" in msg
-    assert "SERVICE_KEY_IS_NOT_REGISTERED_ERROR" in msg
-    assert client.objects == {}
-
-
-@pytest.mark.parametrize(
-    ("code", "name", "desc"),
-    [
-        (
-            "22",
-            "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR",
-            "일일 호출 허용량을 초과",
-        ),
-        ("99", "UNKNOWN_ERROR", "알 수 없는 코드"),
-    ],
-)
-def test_api_error_code_message_and_description(code, name, desc):
-    """API 결과 코드가 오류면 코드·이름·설명을 담은 RuntimeError를 낸다(모르는 코드 포함)."""
-    with (
-        patch("requests.get", return_value=page(0, None, code=code)),
-        pytest.raises(RuntimeError) as exc,
-    ):
-        extract_api(FakeClient(), "pharmacy")
-    msg = str(exc.value)
-    assert "HTTP 200" in msg
-    assert f"resultCode={code}" in msg
-    assert name in msg
-    assert desc in msg
-
-
-@pytest.mark.parametrize(
-    "data",
-    [
-        {},
-        {"response": {"body": {"totalCount": 0}}},
-        {"response": {"header": {"resultCode": "0"}}},
-    ],
-    ids=["no_response", "no_header", "no_body"],
-)
-def test_malformed_response_raises(data):
-    """응답에 response·header·body가 없으면 RuntimeError를 내고 아무것도 저장하지 않는다."""
-    client = FakeClient()
-    with (
-        patch("requests.get", return_value=response(data)),
-        pytest.raises(RuntimeError, match="API 오류 응답: pharmacy"),
-    ):
-        extract_api(client, "pharmacy")
     assert client.objects == {}
 
 

@@ -231,3 +231,4 @@ phases/**/step*-output.json
 todo.md
 *.duckdb
 dbt/.user.yml
+logs/
