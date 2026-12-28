@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from airflow.dag_processing.dagbag import DagBag
+from airflow.sdk.exceptions import AirflowFailException
 
 from seoul_shops.common.industries import INDUSTRIES
 
@@ -117,6 +118,20 @@ def test_backfill_load_incremental_args(dagbag, monkeypatch):
     )
     load("pharmacy", logical_date=datetime(2026, 1, 2, tzinfo=UTC))
     assert calls == [(date(2026, 1, 1), ["pharmacy"])]
+
+
+def test_backfill_daily_limit_is_not_retried(dagbag, monkeypatch):
+    """일일 호출 한도 초과(22)면 Airflow가 재시도하지 않는 오류를 낸다."""
+    load = (
+        dagbag.dags["backfill_incremental"].get_task("load_incremental").python_callable
+    )
+    error = RuntimeError("API 오류 응답: pharmacy (HTTP 429, resultCode=22, ...)")
+    monkeypatch.setitem(load.__globals__, "get_client", lambda: None)
+    monkeypatch.setitem(
+        load.__globals__, "run_history", lambda *args: {"pharmacy": error}
+    )
+    with pytest.raises(AirflowFailException, match="pharmacy"):
+        load("pharmacy", logical_date=datetime(2026, 1, 2, tzinfo=UTC))
 
 
 # --------- 적재 실패 (initial_load, daily_pipeline, backfill_incremental) ---------

@@ -1,4 +1,5 @@
 from airflow.sdk import dag, task
+from airflow.sdk.exceptions import AirflowFailException
 from seoul_shops.extract.runner import run_history
 from seoul_shops.common.industries import INDUSTRIES
 from seoul_shops.common.storage import get_client
@@ -21,6 +22,8 @@ def backfill_incremental():
     def load_incremental(industry, logical_date=None):
         collected_date = (logical_date - timedelta(days=1)).date()
         errors = run_history(get_client(), collected_date, [industry])
+        if "resultCode=22" in str(errors):  # 일일 한도 초과는 재시도해도 실패
+            raise AirflowFailException(f"일일 호출 한도 초과: {errors}")
         if errors:
             raise RuntimeError(f"증분 적재 실패: {errors}")
 
