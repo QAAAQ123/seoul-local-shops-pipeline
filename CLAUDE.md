@@ -18,7 +18,7 @@
 - 테스트는 `tests/unit·integration·e2e/` 디렉터리로 마커가 붙는다. `uv run pytest -m unit`으로 골라 실행. integration은 MinIO(`docker-compose.dev.yaml`)가 필요하다.
 
 ## 기술 스택
-- Python 3.11 (uv), Airflow, dbt, DuckDB, docker, AWS (S3·EC2), Vercel
+- Python 3.11 (uv), Airflow, dbt, DuckDB, docker, AWS (S3·EC2), Vite, MapLibre, DuckDB-WASM, GitHub Pages
 - 변환: ELT. raw를 DuckDB로 읽어 dbt에서 변환한다(좌표계 변환은 `ST_Transform`). 지오코딩(SGIS)만 dbt staging 뒤 Python에서 하고, 결과 테이블을 dbt가 source로 읽는다.
 
 ## 규칙

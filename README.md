@@ -13,7 +13,7 @@
 
 # 3. 아키텍처
 ```
-서울 인허가 CSV·API ─→ Airflow 수집 ─→ S3 raw ─→ DuckDB·dbt (staging → cleansed → mart) ─→ S3 Parquet ─→ 정적 사이트 (Vercel)
+서울 인허가 CSV·API ─→ Airflow 수집 ─→ S3 raw ─→ DuckDB·dbt (staging → cleansed → mart) ─→ S3 Parquet ─→ 정적 사이트 (GitHub Pages)
                                                         ↕
                                               SGIS 지오코딩 (Python)
 ```
@@ -35,8 +35,9 @@
 
 # 5. 기술 스택
 - Python 3.11 (uv), Airflow, dbt, DuckDB, Docker
-- AWS S3·EC2, Vercel
-- 미정: 정적 사이트 생성 도구, 모니터링·알림, 인프라 관리
+- AWS S3·EC2
+- 정적 사이트: Vite, MapLibre, DuckDB-WASM, GitHub Pages
+- 미정: 모니터링·알림, 인프라 관리
 
 # 6. 실행 방법
 ```bash
