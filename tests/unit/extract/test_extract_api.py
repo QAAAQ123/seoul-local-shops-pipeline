@@ -221,3 +221,14 @@ def test_missing_api_key_raises(monkeypatch):
     with patch("requests.get") as get, pytest.raises(RuntimeError):
         extract_api(FakeClient(), "pharmacy")
     get.assert_not_called()
+
+
+def test_v2_industry_uses_new_url():
+    """새 URL을 쓰는 업종은 /info와 /history 모두 경로와 엔드포인트에 _v2를 붙여 요청한다."""
+    with patch("requests.get", return_value=page(1, [{"a": 1}])) as get:
+        extract_api(FakeClient(), "clinic")
+        extract_history(FakeClient(), "clinic", D)
+    assert [c.args[0].split("/1741000/")[1] for c in get.call_args_list] == [
+        "clinics_v2/info_v2",
+        "clinics_v2/history_v2",
+    ]

@@ -26,3 +26,14 @@ def test_no_duplicates():
     paths = [v.api_path for v in INDUSTRIES.values()]
     assert len(set(ids)) == len(ids)
     assert len(set(paths)) == len(paths)
+
+
+def test_v2_industries():
+    """새 URL(_v2)을 쓰는 업종은 의원, 미용업, 일반음식점, 휴게음식점뿐이다."""
+    assert {k for k, v in INDUSTRIES.items() if v.api_suffix} == {
+        "clinic",
+        "beauty_salon",
+        "general_restaurant",
+        "rest_cafe",
+    }
+    assert INDUSTRIES["clinic"].api_suffix == "_v2"
