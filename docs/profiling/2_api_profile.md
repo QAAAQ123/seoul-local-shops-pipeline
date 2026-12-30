@@ -34,6 +34,7 @@
 
 ## 3. 업종별 호출 한도
 - 한도는 서비스(업종 API)마다 다르고, 그 업종의 `/info`와 `/history`가 함께 쓴다. 업종끼리는 공유하지 않는다 (2026-12-28 확인)
+- 기존 URL과 새 URL(`_v2`)의 한도는 따로 적용된다 (2026-12-28 확인)
 
 | 업종 | 하루 한도 |
 |---|---|
@@ -43,18 +44,19 @@
 
 ## 4. 업종-URL 매핑
 - URL 뒤에 `/info`(데이터 조회) 또는 `/history`(이력 조회)를 붙인다
+- `_v2` URL은 `/info_v2`, `/history_v2`를 붙인다. `_v2`가 없는 기존 URL은 2027-03-22쯤 중지된다 ([공지](https://www.data.go.kr/bbs/ntc/selectNotice.do?originId=NOTICE_0000000005228))
 
 | 업종                       | URL                                                 |
 | -------------------------- | --------------------------------------------------- |
 | 약국                       | https://apis.data.go.kr/1741000/pharmacies          |
-| 의원                       | https://apis.data.go.kr/1741000/clinics             |
+| 의원                       | https://apis.data.go.kr/1741000/clinics_v2          |
 | 안경업                     | https://apis.data.go.kr/1741000/optical_shops       |
 | 동물미용업                 | https://apis.data.go.kr/1741000/pet_grooming        |
 | 동물병원                   | https://apis.data.go.kr/1741000/animal_hospitals    |
 | 노래연습장업               | https://apis.data.go.kr/1741000/karaoke_rooms       |
 | 인터넷컴퓨터게임시설제공업 | https://apis.data.go.kr/1741000/pc_bangs            |
 | 숙박업                     | https://apis.data.go.kr/1741000/lodgings            |
-| 미용업                     | https://apis.data.go.kr/1741000/beauty_salons       |
+| 미용업                     | https://apis.data.go.kr/1741000/beauty_salons_v2    |
 | 이용업                     | https://apis.data.go.kr/1741000/barber_shops        |
 | 세탁업                     | https://apis.data.go.kr/1741000/laundries           |
 | 당구장업                   | https://apis.data.go.kr/1741000/billiard_halls      |
@@ -62,8 +64,8 @@
 | 체육도장업                 | https://apis.data.go.kr/1741000/martial_arts_dojo   |
 | 목욕장업                   | https://apis.data.go.kr/1741000/public_baths        |
 | 제과점영업                 | https://apis.data.go.kr/1741000/bakeries            |
-| 일반음식점                 | https://apis.data.go.kr/1741000/general_restaurants |
-| 휴게음식점                 | https://apis.data.go.kr/1741000/rest_cafes          |
+| 일반음식점                 | https://apis.data.go.kr/1741000/general_restaurants_v2 |
+| 휴게음식점                 | https://apis.data.go.kr/1741000/rest_cafes_v2       |
 | 단란주점영업               | https://apis.data.go.kr/1741000/singing_bars        |
 | 유흥주점영업               | https://apis.data.go.kr/1741000/entertainment_bars  |
 

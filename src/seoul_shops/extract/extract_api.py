@@ -91,7 +91,10 @@ def _extract(
     api_key = os.environ.get("DATA_GO_KR_API_KEY")
     if not api_key:
         raise RuntimeError("환경변수 DATA_GO_KR_API_KEY가 없다")
-    url = API_URL.format(api_path=INDUSTRIES[industry].api_path, endpoint=endpoint)
+    ind = INDUSTRIES[industry]
+    url = API_URL.format(
+        api_path=ind.api_path, suffix=ind.api_suffix, endpoint=endpoint
+    )
     conditions = {"OPN_ATMY_GRP_CD::EQ": SEOUL_ALL} | conditions
     params = {
         "serviceKey": api_key,

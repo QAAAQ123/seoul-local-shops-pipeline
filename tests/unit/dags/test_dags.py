@@ -1,8 +1,10 @@
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 
 import pytest
 from airflow.dag_processing.dagbag import DagBag
 from airflow.sdk.exceptions import AirflowFailException
+from jinja2 import Template
 
 from seoul_shops.common.industries import INDUSTRIES
 
@@ -132,6 +134,18 @@ def test_backfill_daily_limit_is_not_retried(dagbag, monkeypatch):
     )
     with pytest.raises(AirflowFailException, match="pharmacy"):
         load("pharmacy", logical_date=datetime(2026, 1, 2, tzinfo=UTC))
+
+
+# --------- 업종 표시 (daily_pipeline, backfill_incremental) ---------
+
+
+@pytest.mark.parametrize("dag_id", ["daily_pipeline", "backfill_incremental"])
+def test_map_index_shows_industry(dagbag, dag_id):
+    """Airflow 화면에 task 번호 대신 업종 키를 표시한다."""
+    load = dagbag.dags[dag_id].get_task("load_incremental")
+    template = load.partial_kwargs["map_index_template"]
+    task = SimpleNamespace(op_kwargs={"industry": "clinic"})
+    assert Template(template).render(task=task) == "clinic"
 
 
 # --------- 적재 실패 (initial_load, daily_pipeline, backfill_incremental) ---------

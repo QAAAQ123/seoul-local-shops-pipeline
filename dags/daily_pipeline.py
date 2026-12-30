@@ -19,7 +19,11 @@ from seoul_shops.geocoding.sgis_client import SGISClient
 )
 def daily_pipeline():
 
-    @task(retries=2, max_active_tis_per_dagrun=4)  # 포털 동시 요청 제한
+    @task(
+        retries=2,
+        max_active_tis_per_dagrun=4,  # 포털 동시 요청 제한
+        map_index_template="{{ task.op_kwargs['industry'] }}",
+    )
     def load_incremental(industry, logical_date=None):
         collected_date = (logical_date - timedelta(days=1)).date()
         errors = run_history(get_client(), collected_date, [industry])
