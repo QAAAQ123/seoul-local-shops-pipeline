@@ -19,7 +19,7 @@
 ```
 - 매일 바뀐 행만 수집하고, 배치가 끝나면 EC2를 끈다.
 - 지오코딩은 staging에서 좌표 없는 주소만 Python이 요청하고, 결과 테이블을 dbt가 source로 읽는다.
-- 구현: 수집·raw 적재, 지오코딩, dbt staging. 나머지는 설계 단계다.
+- 구현: 수집·raw 적재, 지오코딩, dbt(staging·cleansed·mart), DM 내보내기, 로컬 Airflow. 정적 사이트와 AWS 배포는 설계 단계다.
 - 상세: [ARCHITECTURE](docs/requirements/ARCHITECTURE.md), [ADR](docs/requirements/ADR.md)
 
 # 4. 데이터 모델
