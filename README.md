@@ -13,13 +13,13 @@
 
 # 3. 아키텍처
 ```
-서울 인허가 CSV·API ─→ Airflow 수집 ─→ S3 raw ─→ DuckDB·dbt (staging → cleansed → mart) ─→ S3 Parquet ─→ 정적 사이트 (Vercel)
+서울 인허가 CSV·API ─→ Airflow 수집 ─→ S3 raw ─→ DuckDB·dbt (staging → cleansed → mart) ─→ S3 Parquet ─→ 정적 사이트 (GitHub Pages)
                                                         ↕
                                               SGIS 지오코딩 (Python)
 ```
 - 매일 바뀐 행만 수집하고, 배치가 끝나면 EC2를 끈다.
 - 지오코딩은 staging에서 좌표 없는 주소만 Python이 요청하고, 결과 테이블을 dbt가 source로 읽는다.
-- 구현: 수집·raw 적재, 지오코딩, dbt staging. 나머지는 설계 단계다.
+- 구현: 수집·raw 적재, 지오코딩, dbt(staging·cleansed·mart), DM 내보내기, 로컬 Airflow, 정적 사이트(로컬 실행). GitHub Pages 배포와 AWS는 설계 단계다.
 - 상세: [ARCHITECTURE](docs/requirements/ARCHITECTURE.md), [ADR](docs/requirements/ADR.md)
 
 # 4. 데이터 모델
@@ -35,8 +35,9 @@
 
 # 5. 기술 스택
 - Python 3.11 (uv), Airflow, dbt, DuckDB, Docker
-- AWS S3·EC2, Vercel
-- 미정: 정적 사이트 생성 도구, 모니터링·알림, 인프라 관리
+- AWS S3·EC2
+- 정적 사이트: Vite, MapLibre, DuckDB-WASM, GitHub Pages
+- 미정: 모니터링·알림, 인프라 관리
 
 # 6. 실행 방법
 ```bash
@@ -48,4 +49,14 @@ uv sync
 docker compose -f docker-compose.dev.yaml up -d   # 로컬 S3 (MinIO)
 uv run pytest -m unit                             # integration은 MinIO 필요
 cd dbt && uv run dbt build
+```
+
+정적 사이트 로컬 개발 (Node.js 필요). 로컬에서는 S3 대신 MinIO의 화면용 Parquet을 복사해 쓴다. 배포는 GitHub Actions가 S3의 Parquet으로 빌드한다 (예정).
+```bash
+cd site && npm install
+npm run extension                                 # DuckDB-WASM의 Parquet 확장
+AWS_ENDPOINT_URL=http://localhost:9000 AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_DEFAULT_REGION=us-east-1 npm run data
+npm run dev
+npm test                                          # 단위 테스트
+npx playwright install chromium firefox && npm run test:e2e
 ```

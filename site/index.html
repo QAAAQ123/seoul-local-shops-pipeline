@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>서울 사업체 조회</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="panel">
+      <h1>서울 사업체 조회</h1>
+
+      <div role="tablist" aria-label="조회 대상">
+        <button role="tab" data-tab="map" aria-selected="true">영업·휴업</button>
+        <button role="tab" data-tab="closed" aria-selected="false">폐업·말소</button>
+        <button role="tab" data-tab="noCoords" aria-selected="false">좌표 없는 곳</button>
+      </div>
+
+      <form id="filters">
+        <label>업종 <select id="industry"></select></label>
+        <label id="gu-field" hidden>자치구 <select id="gu"></select></label>
+        <label>사업장명 <input id="name" type="search" autocomplete="off" /></label>
+      </form>
+
+      <section id="results">
+        <p id="list-status" role="status"></p>
+        <ul id="list"></ul>
+      </section>
+
+      <section id="detail" hidden></section>
+
+      <details id="notice">
+        <summary>데이터 안내</summary>
+        <ul>
+          <li>2026년 이전의 휴업은 사업체마다 마지막 휴업 하나만 알 수 있어 정확하지 않습니다.</li>
+          <li>인허가일자가 1900-01-01이면 실제 날짜가 아닐 수 있어 생존기간이 정확하지 않습니다.</li>
+          <li>원천 데이터의 상태와 날짜가 서로 맞지 않는 사업체는 상태가 원천과 다를 수 있습니다.</li>
+        </ul>
+      </details>
+
+      <p id="source" class="muted">
+        출처: <a href="https://www.data.go.kr/data/15154916/openapi.do">행정안전부</a>·<a href="https://data.seoul.go.kr/dataList/OA-16094/S/1/datasetView.do">서울 열린데이터광장</a> 인허가 정보,
+        <a href="https://www.data.go.kr/data/15123287/fileData.do">국토교통부</a> 법정동코드,
+        <a href="https://sgis.mods.go.kr">국가데이터처 SGIS</a>(좌표 일부). 원본을 가공한 자료입니다.
+      </p>
+    </main>
+
+    <div id="map-area">
+      <div id="map"></div>
+      <div id="legend">
+        <span><i class="dot open"></i>영업</span>
+        <span><i class="dot paused"></i>휴업</span>
+        <span id="map-status" role="status">지도 데이터를 받는 중…</span>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

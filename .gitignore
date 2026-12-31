@@ -169,9 +169,6 @@ conda-meta/
 # Rope project settings
 .ropeproject
 
-# mkdocs/Zensical documentation
-/site
-
 # mypy
 .mypy_cache/
 .dmypy.json
@@ -232,3 +229,10 @@ todo.md
 *.duckdb
 dbt/.user.yml
 logs/
+*.duckdb.wal
+# 정적 사이트
+site/node_modules/
+site/public/data/
+site/public/duckdb/
+site/test-results/
+site/playwright-report/
