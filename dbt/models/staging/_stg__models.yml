@@ -344,7 +344,7 @@ unit_tests:
     description: 평년 2월 29일로 들어온 폐업일자는 당년도 2월 말일로 보정한다.
     model: base_raw__initial_api
     given:
-      - input: source('raw', 'initial_api') 
+      - input: source('raw', 'initial_api')
         format: sql
         rows: |
           select
@@ -356,14 +356,14 @@ unit_tests:
             '' as LOTNO_ADDR, '' as ROAD_NM_ADDR, '' as CRD_INFO_X, '' as CRD_INFO_Y,
             '2004-05-03 00:00:00' as LAST_MDFCN_PNT, '2026-05-02 22:00:00' as DAT_UPDT_PNT
     expect:
-      rows: 
+      rows:
         - {management_number: B1, closure_date: 2006-02-28}
 
   - name: base_raw__incremental_api_corrects_invalid_leap_day
     description: 평년 2월 29일로 들어온 폐업일자는 당년도 2월 말일로 보정한다.
     model: base_raw__incremental_api
     given:
-      - input: source('raw', 'incremental_api') 
+      - input: source('raw', 'incremental_api')
         format: sql
         rows: |
           select
@@ -375,6 +375,5 @@ unit_tests:
             '' as LOTNO_ADDR, '' as ROAD_NM_ADDR, '' as CRD_INFO_X, '' as CRD_INFO_Y,
             '2004-05-03 00:00:00' as LAST_MDFCN_PNT, '2026-05-02 22:00:00' as DAT_UPDT_PNT
     expect:
-      rows: 
+      rows:
         - {management_number: B1, closure_date: 2006-02-28}
-        

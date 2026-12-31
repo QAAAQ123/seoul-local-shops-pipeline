@@ -14,7 +14,7 @@ select
     case
         when regexp_full_match(trim(CLSBIZ_YMD), '\d{4}0229')
             then last_day(make_date(left(trim(CLSBIZ_YMD), 4)::int, 2, 1))
-        else nullif(trim(CLSBIZ_YMD), '')::date       
+        else nullif(trim(CLSBIZ_YMD), '')::date
     end as closure_date,
     nullif(trim(TCBIZ_BGNG_YMD), '')::date    as suspension_start_date,
     nullif(trim(TCBIZ_END_YMD), '')::date     as suspension_end_date,
