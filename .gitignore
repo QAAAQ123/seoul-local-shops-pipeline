@@ -232,3 +232,4 @@ todo.md
 *.duckdb
 dbt/.user.yml
 logs/
+*.duckdb.wal
