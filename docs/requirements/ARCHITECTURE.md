@@ -76,7 +76,7 @@ site/                 # 정적 조회 사이트 (Vite)
   src/                # 화면, 데이터 조회
   tests/              # Vitest(단위), Playwright(e2e)
   public/data/        # S3에서 복사한 화면용 Parquet (git 제외)
-infra/                # 인프라 코드 (AD-15 결정 후)
+infra/                # 인프라 코드 (Terraform)
 tests/                # pytest (src·dags 대상)
 notebooks/            # 조사 근거
 docs/                 # 문서
