@@ -187,6 +187,31 @@ unit_tests:
         business_name,start_effective_date,end_effective_date
         오후이름,2020-01-01,
 
+  - name: dim_business_info_breaks_ties_by_updated_at_then_source
+    description: 최종수정일자가 같으면 데이터갱신일자가 늦은 행을, 그것도 같으면 증분 API 행을 남긴다.
+    model: dim_business_info
+    given:
+      - input: ref('stg_businesses')
+        format: csv
+        # T1: 원천보다 데이터갱신일자가 먼저, T2·T3: 두 시각이 같으면 입력 순서와 상관없이 증분 API
+        rows: |
+          source,local_government_code,permit_date,management_number,industry,business_name,last_modified_at,data_updated_at
+          incremental_api,3000000,2020-01-01,T1,bakery,먼저갱신,2024-03-01 10:00:00,2026-01-01 22:00:00
+          initial_csv,3000000,2020-01-01,T1,bakery,나중갱신,2024-03-01 10:00:00,2026-01-02 22:00:00
+          initial_csv,3000000,2020-01-01,T2,bakery,초기CSV,2024-03-01 10:00:00,2026-01-01 22:00:00
+          incremental_api,3000000,2020-01-01,T2,bakery,증분API,2024-03-01 10:00:00,2026-01-01 22:00:00
+          incremental_api,3000000,2020-01-01,T3,bakery,증분API,2024-03-01 10:00:00,2026-01-01 22:00:00
+          initial_csv,3000000,2020-01-01,T3,bakery,초기CSV,2024-03-01 10:00:00,2026-01-01 22:00:00
+      - input: ref('stg_geocoding_results')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        business_name,start_effective_date,end_effective_date
+        나중갱신,2020-01-01,
+        증분API,2020-01-01,
+        증분API,2020-01-01,
+
   - name: dim_business_info_ignores_unchanged_rows
     description: 추적 속성이 같은 행(상태만 바뀐 행 등)은 새 버전을 만들지 않고, 사업장명이 NULL인 행은 제외한다.
     model: dim_business_info
