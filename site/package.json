@@ -1,0 +1,23 @@
+{
+  "name": "seoul-local-shops-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "extension": "curl -fsS --compressed --create-dirs -o public/duckdb/v1.5.4/wasm_eh/parquet.duckdb_extension.wasm https://extensions.duckdb.org/v1.5.4/wasm_eh/parquet.duckdb_extension.wasm",
+    "data": "uvx --from awscli aws s3 sync s3://seoul-shops-mart public/data --delete --exclude '_manifest/*'",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "vite build && playwright test"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "maplibre-gl": "6.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
