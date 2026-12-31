@@ -340,3 +340,41 @@ unit_tests:
         종로구,청운동,false
         서대문구,북가좌1동,true
         영등포구,양평동,false
+  - name: base_raw__initial_api_corrects_invalid_leap_day
+    description: 평년 2월 29일로 들어온 폐업일자는 당년도 2월 말일로 보정한다.
+    model: base_raw__initial_api
+    given:
+      - input: source('raw', 'initial_api') 
+        format: sql
+        rows: |
+          select
+            'beauty_salon' as industry, '3200000' as OPN_ATMY_GRP_CD, 'B1' as MNG_NO,
+            '2004-05-03' as LCPMT_YMD, '가미용실' as BPLC_NM,
+            '03' as SALS_STTS_CD, '폐업' as SALS_STTS_NM, '02' as DTL_SALS_STTS_CD, '폐업' as DTL_SALS_STTS_NM,
+            '' as LCPMT_RTRCN_YMD, '20060229' as CLSBIZ_YMD,
+            '' as TCBIZ_BGNG_YMD, '' as TCBIZ_END_YMD, '' as ROBIZ_YMD, '' as BZSTAT_SE_NM,
+            '' as LOTNO_ADDR, '' as ROAD_NM_ADDR, '' as CRD_INFO_X, '' as CRD_INFO_Y,
+            '2004-05-03 00:00:00' as LAST_MDFCN_PNT, '2026-05-02 22:00:00' as DAT_UPDT_PNT
+    expect:
+      rows: 
+        - {management_number: B1, closure_date: 2006-02-28}
+
+  - name: base_raw__incremental_api_corrects_invalid_leap_day
+    description: 평년 2월 29일로 들어온 폐업일자는 당년도 2월 말일로 보정한다.
+    model: base_raw__incremental_api
+    given:
+      - input: source('raw', 'incremental_api') 
+        format: sql
+        rows: |
+          select
+            'beauty_salon' as industry, '3200000' as OPN_ATMY_GRP_CD, 'B1' as MNG_NO,
+            '2004-05-03' as LCPMT_YMD, '가미용실' as BPLC_NM,
+            '03' as SALS_STTS_CD, '폐업' as SALS_STTS_NM, '02' as DTL_SALS_STTS_CD, '폐업' as DTL_SALS_STTS_NM,
+            '' as LCPMT_RTRCN_YMD, '20060229' as CLSBIZ_YMD,
+            '' as TCBIZ_BGNG_YMD, '' as TCBIZ_END_YMD, '' as ROBIZ_YMD, '' as BZSTAT_SE_NM,
+            '' as LOTNO_ADDR, '' as ROAD_NM_ADDR, '' as CRD_INFO_X, '' as CRD_INFO_Y,
+            '2004-05-03 00:00:00' as LAST_MDFCN_PNT, '2026-05-02 22:00:00' as DAT_UPDT_PNT
+    expect:
+      rows: 
+        - {management_number: B1, closure_date: 2006-02-28}
+        
