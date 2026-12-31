@@ -236,3 +236,8 @@ site/public/data/
 site/public/duckdb/
 site/test-results/
 site/playwright-report/
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
