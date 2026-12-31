@@ -22,7 +22,7 @@
 | AD-9  | 언어      | Python 3.11          | –                                              | –                            |
 | AD-10 | 지역 단위   | 행정동                  | 상권분석서비스(수요)가 행정동 단위 (PRD 7장 결정)            | –                            |
 | AD-11 | 백필 범위   | 2026-01-01 이후        | 이력조회 제공 범위. 이전은 초기 적재 스냅샷만                     | –                            |
-| AD-12 | 정적 사이트 생성 도구 | Vite + MapLibre + DuckDB-WASM | 데이터를 읽는 방식과 지도를 직접 조절할 수 있음 | – |
+| AD-12 | 정적 사이트 생성 도구 | Vite + MapLibre + DuckDB-WASM, 배경지도 OpenFreeMap | 데이터를 읽는 방식과 지도를 직접 조절할 수 있음. 배경지도는 무료이고 API 키가 필요 없음 | OpenFreeMap 중단 |
 | AD-13 | 비밀값 관리 | SSM Parameter Store | – | – |
 | AD-14 | 모니터링·알림 | (미정) 후보: CloudWatch 경보 + SNS 메일 | – | – |
 | AD-15 | 인프라 관리 | (미정) 후보: Terraform | – | – |
