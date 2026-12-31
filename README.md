@@ -37,7 +37,7 @@
 - Python 3.11 (uv), Airflow, dbt, DuckDB, Docker
 - AWS S3·EC2
 - 정적 사이트: Vite, MapLibre, DuckDB-WASM, GitHub Pages
-- 미정: 모니터링·알림, 인프라 관리
+- 모니터링·알림: CloudWatch, EventBridge, SNS
 
 # 6. 실행 방법
 ```bash
