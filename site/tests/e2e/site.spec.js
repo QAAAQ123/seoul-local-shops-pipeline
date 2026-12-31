@@ -97,6 +97,15 @@ test("좌표 없는 곳은 따로 보여준다", async ({ page }) => {
   await expect(page.locator("#detail")).toContainText("인허가 후");
 });
 
+test("데이터 출처를 링크와 함께 보여준다", async ({ page }) => {
+  await page.goto("./");
+  const source = page.locator("#source");
+  await expect(source).toBeVisible();
+  for (const name of ["행정안전부", "서울 열린데이터광장", "국토교통부", "국가데이터처 SGIS"]) {
+    await expect(source.getByRole("link", { name })).toHaveAttribute("href", /^https:/);
+  }
+});
+
 test("안내 문구를 보여준다", async ({ page }) => {
   await openSite(page);
   await page.getByText("데이터 안내").click();
