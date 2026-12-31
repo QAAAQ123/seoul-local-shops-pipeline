@@ -16,7 +16,7 @@
 | AD-3  | 변환 방식   | ELT (dbt + Python 지오코딩)  | 변환(좌표계 변환 `ST_Transform` 포함)을 dbt(SQL) 한 곳에서 관리. 외부 API인 지오코딩만 Python이 dbt staging 결과를 읽어 호출하고, 결과 테이블을 dbt가 source로 읽음 | –                            |
 | AD-4  | 오케스트레이터 | Airflow (EC2)        | 업종별 반복, 백필, 날짜별 재실행                            | EC2 자원 부족 시 상향               |
 | AD-5  | DW      | DuckDB (EBS에 파일 저장) | 서버 없음, S3 읽기·Parquet 쓰기 기본 지원, dbt data test로 PK·UNIQUE·FK 검사 | 여러 프로세스의 동시 쓰기 필요 |
-| AD-6  | DM      | S3의 Parquet          | 하루 한 번 통째로 읽기만 함. 사이트가 DW와 무관해짐                | 실시간 조회 사용자(동적 BI, API) 발생    |
+| AD-6  | DM      | S3의 Parquet          | 하루 한 번 빌드할 때 읽기만 함. 사이트가 DW와 무관해짐                | 실시간 조회 사용자(동적 BI, API) 발생    |
 | AD-7  | 조회      | 정적 사이트 (GitHub Pages) | 하루 한 번 빌드로 충분, 조회 서버 불필요. 사이트 한도 1GB(Vercel 무료 플랜은 업로드 100MB) | 임의 탐색·로그인 필요, DM이 브라우저에 너무 큼 |
 | AD-8  | 실행 환경   | EC2 1대, 배치 시간에만 켬    | 항상 켤 대상 없음, 비용                                 | 항상 켜야 하는 서버 발생               |
 | AD-9  | 언어      | Python 3.11          | –                                              | –                            |
