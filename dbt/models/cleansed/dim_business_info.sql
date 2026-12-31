@@ -19,10 +19,13 @@ daily_last as (
                 -- 사업체(3키)·날짜별로 1행. 완전히 같은 중복 행도 함께 1행으로 줄어든다
                 local_government_code, permit_date, 
                 management_number, last_modified_at::date
-            order by last_modified_at desc
+            order by
+                last_modified_at desc,
+                data_updated_at desc,
+                -- 두 시각이 모두 같으면 증분 API 우선: 초기 CSV는 사업장명이 ?로 깨지거나 좌표가 빈 행이 더 많음
+                case when source = 'incremental_api' then 1 else 0 end desc
         ) as rn
     from {{ref('stg_businesses')}}
-    -- 사업체명이 NULL인 곳은 cleansed 계층에 들어가지 않음
     where 
         business_name is not null
         and business_state_code is distinct from '05'

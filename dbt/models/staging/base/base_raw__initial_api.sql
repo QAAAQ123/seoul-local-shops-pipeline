@@ -11,7 +11,11 @@ select
     nullif(trim(DTL_SALS_STTS_CD), '')        as detail_business_state_code,
     nullif(trim(DTL_SALS_STTS_NM), '')        as detail_business_state_name,
     nullif(trim(LCPMT_RTRCN_YMD), '')::date   as permit_cancel_date,
-    nullif(trim(CLSBIZ_YMD), '')::date        as closure_date,
+    case
+        when regexp_full_match(trim(CLSBIZ_YMD), '\d{4}0229')
+            then last_day(make_date(left(trim(CLSBIZ_YMD), 4)::int, 2, 1))
+        else nullif(trim(CLSBIZ_YMD), '')::date
+    end as closure_date,
     nullif(trim(TCBIZ_BGNG_YMD), '')::date    as suspension_start_date,
     nullif(trim(TCBIZ_END_YMD), '')::date     as suspension_end_date,
     nullif(trim(ROBIZ_YMD), '')::date         as reopen_date,

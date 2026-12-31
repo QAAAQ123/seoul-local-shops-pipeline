@@ -13,7 +13,6 @@ select
     nullif(trim("상세영업상태명"), '')             as detail_business_state_name,
     nullif(trim("인허가취소일자"), '')::date       as permit_cancel_date,
     case
-        -- 원천 오류: 평년 2월 29일이 YYYYMMDD로 들어 있음 → 그해 2월 말일로 보정
         when regexp_full_match(trim("폐업일자"), '\d{4}0229')
             then last_day(make_date(left(trim("폐업일자"), 4)::int, 2, 1))
         else nullif(trim("폐업일자"), '')::date
