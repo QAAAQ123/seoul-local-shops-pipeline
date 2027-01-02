@@ -1,0 +1,77 @@
+x-airflow-common: &airflow-common       # Airflow 서비스들의 공통 설정
+  build: .                              # Dockerfile로 만든 커스텀 이미지
+  env_file: .env
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW_FERNET_KEY:?}"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres/${POSTGRES_DB:?}"
+    # 아래 두 값은 모든 Airflow 컨테이너가 같아야 한다
+    AIRFLOW__API__SECRET_KEY: "${AIRFLOW_SECRET_KEY:?}"
+    AIRFLOW__API_AUTH__JWT_SECRET: "${AIRFLOW_JWT_SECRET:?}"
+    # Python·dbt(DuckDB)가 Airflow 컨테이너 안에서 실행되므로 코드 경로와 S3 주소를 넣는다
+    PYTHONPATH: /opt/airflow/src        # seoul_shops import
+    S3_ENDPOINT_URL: "${S3_ENDPOINT_URL:?}"
+    S3_ENDPOINT: "${S3_ENDPOINT:?}"     # dbt용
+    DBT_TARGET_PATH: /tmp/dbt-target
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./src:/opt/airflow/src
+    - ./dbt:/opt/airflow/dbt
+  user: "${AIRFLOW_UID:?}:0"          
+  depends_on:
+    postgres:
+      condition: service_healthy
+    airflow-init:
+      condition: service_completed_successfully
+
+services:
+  postgres:                            
+    image: postgres:16
+    restart: always                     # EC2를 다시 켜면 자동 시작
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}"
+      POSTGRES_DB: "${POSTGRES_DB:?}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:?}"]
+      interval: 10s
+      retries: 5
+
+  airflow-init:                         # DB 테이블·계정을 만들고 종료
+    <<: *airflow-common
+    command: version
+    environment:
+      <<: *airflow-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: airflow
+      _AIRFLOW_WWW_USER_PASSWORD: "${AIRFLOW_ADMIN_PASSWORD:?}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow-apiserver:                    # 웹 UI·API
+    <<: *airflow-common
+    command: api-server
+    restart: always
+    ports:
+      - "127.0.0.1:8080:8080"           # EC2 안에서만 접속
+
+  airflow-scheduler:                    # 일정 관리, task 실행
+    <<: *airflow-common
+    command: scheduler
+    restart: always
+
+  airflow-dag-processor:                # dags/ 파일 읽기
+    <<: *airflow-common
+    command: dag-processor
+    restart: always
+
+volumes:
+  postgres-data:
