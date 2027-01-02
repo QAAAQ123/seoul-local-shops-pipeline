@@ -13,7 +13,7 @@ from seoul_shops.geocoding.sgis_client import SGISClient
 
 @dag(
     schedule="0 9 * * *",
-    start_date=pendulum.datetime(2026, 12, 27, tz="Asia/Seoul"),
+    start_date=pendulum.datetime(2027, 1, 3, tz="Asia/Seoul"),  # 수집일자 2027-01-02
     catchup=True,  # 밀린 날짜의 변동분도 빠짐없이 적재
     max_active_runs=1,
 )
