@@ -7,7 +7,6 @@ import boto3
 from botocore.client import BaseClient
 
 BUCKET = "seoul-shops-raw"
-REGION = "us-east-1"
 
 
 def get_client() -> BaseClient:
@@ -19,9 +18,9 @@ def get_client() -> BaseClient:
     return boto3.client(
         "s3",
         endpoint_url=os.environ.get("S3_ENDPOINT_URL", "http://localhost:9000"),
-        aws_access_key_id=os.environ.get("S3_ACCESS_KEY", "minioadmin"),
-        aws_secret_access_key=os.environ.get("S3_SECRET_KEY", "minioadmin"),
-        region_name=REGION,
+        aws_access_key_id=os.environ.get("S3_ACCESS_KEY", "minioadmin") or None,
+        aws_secret_access_key=os.environ.get("S3_SECRET_KEY", "minioadmin") or None,
+        region_name=os.environ.get("S3_REGION", "us-east-1"),
     )
 
 
