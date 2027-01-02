@@ -240,6 +240,10 @@ site/playwright-report/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfvars.json
 *.pem
 *.tfplan
 tfplan
+**/.terraform/*
+crash.log
+crash.*.log
