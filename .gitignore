@@ -241,3 +241,6 @@ site/playwright-report/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.pem
+*.tfplan
+tfplan
