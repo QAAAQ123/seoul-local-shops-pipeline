@@ -1,5 +1,5 @@
 seoul_shops: #dbt_project.yml의 profile 이름
-  target: dev
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"  # 로컬은 dev, 운영은 prod
   outputs:
     dev:
       type: duckdb
@@ -16,3 +16,15 @@ seoul_shops: #dbt_project.yml의 profile 이름
           url_style: path
           use_ssl: false
           region: us-east-1
+          
+    prod:
+      type: duckdb
+      path: seoul_shops.duckdb
+      extensions:
+        - httpfs
+        - spatial
+        - aws # IAM role로 인증하기 위해서
+      secrets:
+        - type: s3
+          provider: credential_chain #key 대신 EC2의 IAM Role 사용
+          region: "{{ env_var('S3_REGION', 'ap-northeast-2') }}"
