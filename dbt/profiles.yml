@@ -27,4 +27,4 @@ seoul_shops: #dbt_project.yml의 profile 이름
       secrets:
         - type: s3
           provider: credential_chain #key 대신 EC2의 IAM Role 사용
-          region: "{{ env_var('S3_REGION', 'ap-northeast-2') }}"
+          region: "{{ env_var('S3_REGION', 'ap-southeast-2') }}"

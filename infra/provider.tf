@@ -1,3 +1,3 @@
 provider "aws" {
-  region = "ap-northeast-2" # 서울 리전
+  region = "ap-southeast-2" # 시드니 리전
 }

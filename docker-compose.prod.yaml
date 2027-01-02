@@ -14,7 +14,7 @@ x-airflow-common: &airflow-common       # Airflow 서비스들의 공통 설정
     # Python·dbt(DuckDB)가 Airflow 컨테이너 안에서 실행되므로 코드 경로와 S3 주소를 넣는다
     PYTHONPATH: /opt/airflow/src        # seoul_shops import
     S3_ENDPOINT_URL: "${S3_ENDPOINT_URL:?}"
-    S3_REGION: ap-northeast-2
+    S3_REGION: ap-southeast-2
     S3_ACCESS_KEY: ""
     S3_SECRET_KEY: ""
     DBT_TARGET_PATH: /tmp/dbt-target

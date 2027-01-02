@@ -25,14 +25,14 @@ trap 'rm -f "$tmp"' EXIT
 # 비밀이 아닌 값
 cat > "$tmp" <<'EOF'
 AIRFLOW_UID=1000
-S3_ENDPOINT_URL=https://s3.ap-northeast-2.amazonaws.com
+S3_ENDPOINT_URL=https://s3.ap-southeast-2.amazonaws.com
 POSTGRES_USER=airflow
 POSTGRES_DB=airflow
 EOF
 
 for name in "${secrets[@]}"; do
   value="$(aws ssm get-parameter --name "/seoul-shops/prod/$name" --with-decryption \
-    --region ap-northeast-2 --query Parameter.Value --output text)"
+    --region ap-southeast-2 --query Parameter.Value --output text)"
   # 작은따옴표로 감싸야 Docker Compose가 값의 $와 #을 그대로 읽는다
   echo "$name='$value'" >> "$tmp"
 done

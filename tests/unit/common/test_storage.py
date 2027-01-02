@@ -29,11 +29,11 @@ def test_get_client_env_override(monkeypatch):
     """S3 엔드포인트·접속 키·리전 환경변수가 있으면 그 값으로 클라이언트를 만든다."""
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://example:1234")
     monkeypatch.setenv("S3_ACCESS_KEY", "ak")
-    monkeypatch.setenv("S3_REGION", "ap-northeast-2")
+    monkeypatch.setenv("S3_REGION", "ap-southeast-2")
     client = storage.get_client()
     assert client.meta.endpoint_url == "http://example:1234"
     assert client._request_signer._credentials.access_key == "ak"
-    assert client.meta.region_name == "ap-northeast-2"
+    assert client.meta.region_name == "ap-southeast-2"
 
 
 def test_get_client_empty_keys_use_aws_default_credentials(monkeypatch):
